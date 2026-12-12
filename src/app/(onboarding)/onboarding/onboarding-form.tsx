@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Loader2, ArrowRight, Check, ShoppingCart, Shirt, UtensilsCrossed, LogOut } from "lucide-react"
 import { VERTICAL_OPTIONS, VERTICAL_THEMES, BusinessVertical } from "@/lib/theme/business-theme"
+import { handleFormEnterNavigation } from "@/lib/utils/form-keyboard"
 
 const VERTICAL_ICONS: Record<BusinessVertical, React.ElementType> = {
   minimarket: ShoppingCart,
@@ -38,7 +39,7 @@ export function OnboardingForm({ userEmail }: { userEmail: string }) {
         </CardDescription>
       </CardHeader>
 
-      <form action={formAction}>
+      <form action={formAction} onKeyDown={handleFormEnterNavigation}>
         <CardContent className="space-y-6">
           {state?.error && (
             <div className="p-3 text-sm rounded-lg bg-red-950/60 border border-red-800 text-red-200">

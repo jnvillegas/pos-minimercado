@@ -35,6 +35,7 @@ import {
   CustomerMovementRecord,
 } from "./actions"
 import { CustomerInput } from "@/lib/validations/customer"
+import { handleFormEnterNavigation } from "@/lib/utils/form-keyboard"
 
 interface CustomersViewProps {
   initialCustomers: CustomerRecord[]
@@ -633,7 +634,7 @@ export function CustomersView({
               )}
             </div>
 
-            <form onSubmit={handleSubmitPayment} className="space-y-4">
+            <form onSubmit={handleSubmitPayment} onKeyDown={handleFormEnterNavigation} className="space-y-4">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-neutral-700">
                   Monto a Pagar ($ ARS) <span className="text-rose-500">*</span>
@@ -704,7 +705,7 @@ export function CustomersView({
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs disabled:opacity-50 flex items-center gap-1.5 transition-all cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs disabled:opacity-50 flex items-center gap-1.5 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
                 >
                   {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>Asentar Pago</span>
@@ -943,7 +944,7 @@ function CustomerFormModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} onKeyDown={handleFormEnterNavigation} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
               <label className="text-xs font-semibold text-neutral-700">
@@ -1058,7 +1059,7 @@ function CustomerFormModal({
               <button
                 type="submit"
                 disabled={isPending}
-                className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-xs disabled:opacity-50 flex items-center gap-1.5 transition-all cursor-pointer"
+                className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-xs disabled:opacity-50 flex items-center gap-1.5 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-600 focus-visible:ring-offset-2"
               >
                 {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{customer ? "Guardar Cambios" : "Crear Cliente"}</span>

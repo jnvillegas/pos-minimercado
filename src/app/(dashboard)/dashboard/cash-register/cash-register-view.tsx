@@ -21,6 +21,7 @@ import {
   openCashShiftAction,
   closeCashShiftAction,
 } from "./actions"
+import { handleFormEnterNavigation } from "@/lib/utils/form-keyboard"
 
 export interface ShiftRecord {
   id: string
@@ -355,7 +356,7 @@ export function CashRegisterView({
             indicando el fondo inicial de cambio disponible en el cajón.
           </p>
 
-          <form onSubmit={handleOpenShift} className="space-y-4 text-left">
+          <form onSubmit={handleOpenShift} onKeyDown={handleFormEnterNavigation} className="space-y-4 text-left">
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1.5 uppercase tracking-wider">
                 Fondo Inicial en Efectivo ($)
@@ -393,7 +394,7 @@ export function CashRegisterView({
             <button
               type="submit"
               disabled={isPending}
-              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-neutral-950 font-bold text-base shadow-lg shadow-amber-500/20 disabled:opacity-50 flex items-center justify-center gap-2 transition-all mt-4"
+              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-neutral-950 font-bold text-base shadow-lg shadow-amber-500/20 disabled:opacity-50 flex items-center justify-center gap-2 transition-all mt-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
             >
               {isPending ? (
                 <RefreshCw className="w-5 h-5 animate-spin" />
@@ -555,7 +556,7 @@ export function CashRegisterView({
               </div>
             </div>
 
-            <form onSubmit={handleConfirmClose} className="space-y-4">
+            <form onSubmit={handleConfirmClose} onKeyDown={handleFormEnterNavigation} className="space-y-4">
               {/* Actual Counted Cash Input */}
               <div>
                 <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
@@ -663,7 +664,7 @@ export function CashRegisterView({
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-[#1F1F1F] font-bold text-xs shadow-md shadow-red-600/20 disabled:opacity-50 flex items-center gap-1.5"
+                  className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-[#1F1F1F] font-bold text-xs shadow-md shadow-red-600/20 disabled:opacity-50 flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
                 >
                   {isPending ? (
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />

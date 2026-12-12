@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react"
+import { handleFormEnterNavigation } from "@/lib/utils/form-keyboard"
 
 export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false)
@@ -32,7 +33,7 @@ export default function RegisterPage() {
         </p>
       </div>
 
-      <form action={formAction} className="space-y-3.5">
+      <form action={formAction} onKeyDown={handleFormEnterNavigation} className="space-y-3.5">
         {state?.error && (
           <div className="p-3 text-xs font-medium rounded-xl bg-red-50 border border-red-200 text-red-700">
             {state.error}

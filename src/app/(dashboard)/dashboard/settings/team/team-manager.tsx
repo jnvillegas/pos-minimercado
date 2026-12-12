@@ -21,6 +21,7 @@ import {
   revokeInvitationAction,
   removeTeamMemberAction,
 } from "./actions"
+import { handleFormEnterNavigation } from "@/lib/utils/form-keyboard"
 
 export interface MemberRecord {
   id: string
@@ -416,7 +417,7 @@ export function TeamManager({
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleCreateInvite} className="space-y-4">
+              <form onSubmit={handleCreateInvite} onKeyDown={handleFormEnterNavigation} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-neutral-700 mb-1">
                     Correo Electrónico del Empleado *
@@ -464,7 +465,7 @@ export function TeamManager({
                   <button
                     type="submit"
                     disabled={isPending}
-                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-neutral-950 font-bold text-xs shadow-md shadow-amber-500/20 disabled:opacity-50 flex items-center gap-1.5"
+                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-neutral-950 font-bold text-xs shadow-md shadow-amber-500/20 disabled:opacity-50 flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
                   >
                     {isPending ? (
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />

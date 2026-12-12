@@ -33,6 +33,7 @@ import {
 } from "./actions"
 import { ProductInput, SpreadsheetProductRow } from "@/lib/validations/product"
 import { getBusinessTheme, BusinessTheme } from "@/lib/theme/business-theme"
+import { handleFormEnterNavigation } from "@/lib/utils/form-keyboard"
 
 export interface ProductRecord {
   id: string
@@ -890,7 +891,7 @@ function ProductFormModal({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4 flex-1">
+        <form onSubmit={handleSubmit} onKeyDown={handleFormEnterNavigation} className="p-6 overflow-y-auto space-y-4 flex-1">
           {error && (
             <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-red-400 text-xs">
               {error}
@@ -1107,7 +1108,7 @@ function ProductFormModal({
             <button
               type="submit"
               disabled={loading}
-              className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-neutral-950 font-bold text-sm shadow-md shadow-amber-500/20 disabled:opacity-50 flex items-center gap-1.5"
+              className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-neutral-950 font-bold text-sm shadow-md shadow-amber-500/20 disabled:opacity-50 flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
             >
               {loading ? (
                 <RefreshCw className="w-4 h-4 animate-spin" />
@@ -1171,7 +1172,7 @@ function CategoryModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} onKeyDown={handleFormEnterNavigation} className="space-y-3">
           {error && (
             <div className="p-2.5 rounded-lg bg-red-500/15 border border-red-500/30 text-red-400 text-xs">
               {error}
@@ -1204,7 +1205,7 @@ function CategoryModal({
             <button
               type="submit"
               disabled={loading || !name.trim()}
-              className="px-4 py-1.5 rounded-xl bg-[#FE9820] hover:bg-[#FE9820]/90 text-neutral-950 font-bold text-xs disabled:opacity-50"
+              className="px-4 py-1.5 rounded-xl bg-[#FE9820] hover:bg-[#FE9820]/90 text-neutral-950 font-bold text-xs disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FE9820] focus-visible:ring-offset-2"
             >
               {loading ? "Creando..." : "Crear"}
             </button>
@@ -1263,7 +1264,7 @@ function QuickStockModal({
           </span>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} onKeyDown={handleFormEnterNavigation} className="space-y-4">
           {/* Quick Preset Buttons */}
           <div>
             <p className="text-xs text-neutral-400 mb-2">Ingreso rápido:</p>
@@ -1341,7 +1342,7 @@ function QuickStockModal({
             </button>
             <button
               type="submit"
-              className="px-4 py-1.5 rounded-xl bg-[#FE9820] hover:bg-[#FE9820]/90 text-neutral-950 font-bold text-xs shadow-md shadow-amber-500/20"
+              className="px-4 py-1.5 rounded-xl bg-[#FE9820] hover:bg-[#FE9820]/90 text-neutral-950 font-bold text-xs shadow-md shadow-amber-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FE9820] focus-visible:ring-offset-2"
             >
               Aplicar Ajuste
             </button>

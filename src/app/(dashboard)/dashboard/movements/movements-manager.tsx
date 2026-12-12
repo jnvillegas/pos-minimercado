@@ -29,6 +29,7 @@ import {
   movementCategoryOptions,
   MovementInput,
 } from "@/lib/validations/movement"
+import { handleFormEnterNavigation } from "@/lib/utils/form-keyboard"
 
 export interface MovementRecord {
   id: string
@@ -710,7 +711,7 @@ function MovementFormModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} onKeyDown={handleFormEnterNavigation} className="space-y-4">
           {error && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
               {error}
@@ -849,10 +850,10 @@ function MovementFormModal({
             <button
               type="submit"
               disabled={loading}
-              className={`px-5 py-2.5 rounded-xl text-white font-bold text-xs shadow-xs disabled:opacity-50 flex items-center gap-1.5 transition-all ${
+              className={`px-5 py-2.5 rounded-xl text-white font-bold text-xs shadow-xs disabled:opacity-50 flex items-center gap-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
                 type === "expense"
-                  ? "bg-rose-600 hover:bg-rose-700"
-                  : "bg-emerald-600 hover:bg-emerald-700"
+                  ? "bg-rose-600 hover:bg-rose-700 focus-visible:ring-rose-600"
+                  : "bg-emerald-600 hover:bg-emerald-700 focus-visible:ring-emerald-600"
               }`}
             >
               {loading && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}

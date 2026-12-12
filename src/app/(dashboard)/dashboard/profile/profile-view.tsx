@@ -31,6 +31,7 @@ import {
   updateBusinessBillingAction,
   deleteOwnAccountAction,
 } from "./actions"
+import { handleFormEnterNavigation } from "@/lib/utils/form-keyboard"
 
 export interface UserProfileData {
   id: string
@@ -297,6 +298,7 @@ export function ProfileView({ initialProfile }: ProfileViewProps) {
         <div className="lg:col-span-2 space-y-6">
           <form
             onSubmit={handleSaveProfile}
+            onKeyDown={handleFormEnterNavigation}
             className="p-6 rounded-3xl bg-white border border-neutral-200/80 shadow-xs space-y-5"
           >
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
@@ -395,7 +397,7 @@ export function ProfileView({ initialProfile }: ProfileViewProps) {
               <button
                 type="submit"
                 disabled={isPending}
-                className="px-5 py-2.5 rounded-xl bg-[#FE9820] hover:bg-[#e08416] text-white font-bold text-xs shadow-xs disabled:opacity-50 flex items-center gap-2 transition-all cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-[#FE9820] hover:bg-[#e08416] text-white font-bold text-xs shadow-xs disabled:opacity-50 flex items-center gap-2 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FE9820] focus-visible:ring-offset-2"
               >
                 {isPending ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -410,6 +412,7 @@ export function ProfileView({ initialProfile }: ProfileViewProps) {
           {/* Security & Password Form */}
           <form
             onSubmit={handleSavePassword}
+            onKeyDown={handleFormEnterNavigation}
             className="p-6 rounded-3xl bg-white border border-neutral-200/80 shadow-xs space-y-4"
           >
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
@@ -456,7 +459,7 @@ export function ProfileView({ initialProfile }: ProfileViewProps) {
               <button
                 type="submit"
                 disabled={isPassPending}
-                className="px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-bold text-xs shadow-xs disabled:opacity-50 flex items-center gap-2 transition-all cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-bold text-xs shadow-xs disabled:opacity-50 flex items-center gap-2 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2"
               >
                 {isPassPending ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -513,7 +516,7 @@ export function ProfileView({ initialProfile }: ProfileViewProps) {
               </div>
 
               {/* Business CUIT / Fiscal Form */}
-              <form onSubmit={handleSaveBusinessBilling} className="space-y-3 pt-1">
+              <form onSubmit={handleSaveBusinessBilling} onKeyDown={handleFormEnterNavigation} className="space-y-3 pt-1">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-neutral-700 flex items-center gap-1.5">
                     <Building2 className="w-3.5 h-3.5 text-neutral-400" />
@@ -534,7 +537,7 @@ export function ProfileView({ initialProfile }: ProfileViewProps) {
                 <button
                   type="submit"
                   disabled={isBillingPending}
-                  className="w-full py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-800 font-bold text-xs border border-neutral-200 transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="w-full py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-800 font-bold text-xs border border-neutral-200 transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FE9820] focus-visible:ring-offset-2"
                 >
                   {isBillingPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>Guardar CUIT Comercio</span>

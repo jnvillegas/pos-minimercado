@@ -23,9 +23,35 @@ export interface ProcessSaleInput {
   deliveryStatus?: "pending" | "delivered"
 }
 
+const MAX_METADATA_ORDER_STATUSES = 50
+
+function isCreateSaleSignatureMismatch(error: { message?: string; code?: string } | null) {
+  return Boolean(
+    error &&
+      error.message?.includes("create_sale") &&
+      (error.message?.includes("schema cache") || error.code === "PGRST202")
+  )
+}
+
+function buildCappedOrderStatusMap(
+  existing: Record<string, "pending" | "delivered"> | undefined,
+  saleId: string,
+  status: "pending" | "delivered"
+): Record<string, "pending" | "delivered"> {
+  const merged: Record<string, "pending" | "delivered"> = {
+    ...(existing || {}),
+    [saleId]: status,
+  }
+  return Object.fromEntries(
+    Object.entries(merged).slice(-MAX_METADATA_ORDER_STATUSES)
+  ) as Record<string, "pending" | "delivered">
+}
+
 export async function processSaleAction(input: ProcessSaleInput) {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
 
   if (!user) {
     return { error: "No autenticado" }
@@ -39,6 +65,8 @@ export async function processSaleAction(input: ProcessSaleInput) {
     return { error: "Debe seleccionar un cliente para registrar una venta a crédito / fiado" }
   }
 
+  const targetDeliveryStatus: "pending" | "delivered" = input.deliveryStatus || "delivered"
+
   const rpcParams: Record<string, unknown> = {
     p_business_id: input.businessId,
     p_items: input.items,
@@ -46,6 +74,7 @@ export async function processSaleAction(input: ProcessSaleInput) {
     p_discount_amount: input.discountAmount || 0,
     p_discount_type: input.discountType || null,
     p_amount_tendered: input.amountTendered || null,
+    p_delivery_status: targetDeliveryStatus,
   }
 
   if (input.customerId) {
@@ -98,6 +127,7 @@ export async function processSaleAction(input: ProcessSaleInput) {
     }
   }
 
+  let usedLegacyRpcFallback = false
   let { data, error } = await supabase.rpc("create_sale", rpcParams)
 
   if (error) {
@@ -143,30 +173,47 @@ export async function processSaleAction(input: ProcessSaleInput) {
       }
     }
 
-    // If PostgREST fails because create_sale signature with p_customer_id doesn't exist on remote DB yet
-    if (
-      error &&
-      error.message?.includes("create_sale") &&
-      (error.message?.includes("schema cache") || error.code === "PGRST202")
-    ) {
-      if (input.paymentMethod === "credit") {
-        return {
-          error:
-            "Falta ejecutar la migración en Supabase Cloud. Copiá y ejecutá el script 'REMOTE_DEPLOY_LATEST.sql' en el SQL Editor de tu panel de Supabase para habilitar las ventas a crédito / fiado.",
-        }
-      }
+    // Backwards-compatible fallback when remote DB has not yet applied the 8-param RPC
+    if (isCreateSaleSignatureMismatch(error)) {
+      usedLegacyRpcFallback = true
 
-      // Retry without p_customer_id for non-credit sales
-      const fallback = await supabase.rpc("create_sale", {
+      const legacyParams: Record<string, unknown> = {
         p_business_id: input.businessId,
         p_items: input.items,
         p_payment_method: input.paymentMethod,
         p_discount_amount: input.discountAmount || 0,
         p_discount_type: input.discountType || null,
         p_amount_tendered: input.amountTendered || null,
-      })
-      data = fallback.data
-      error = fallback.error
+      }
+
+      if (input.customerId) {
+        legacyParams.p_customer_id = input.customerId
+      }
+
+      const fallback7 = await supabase.rpc("create_sale", legacyParams)
+      data = fallback7.data
+      error = fallback7.error
+
+      // If remote DB only has the legacy 6-param RPC without p_customer_id
+      if (isCreateSaleSignatureMismatch(error)) {
+        if (input.paymentMethod === "credit") {
+          return {
+            error:
+              "Falta ejecutar la migración en Supabase Cloud. Copiá y ejecutá el script 'REMOTE_DEPLOY_LATEST.sql' en el SQL Editor de tu panel de Supabase para habilitar las ventas a crédito / fiado.",
+          }
+        }
+
+        const fallback6 = await supabase.rpc("create_sale", {
+          p_business_id: input.businessId,
+          p_items: input.items,
+          p_payment_method: input.paymentMethod,
+          p_discount_amount: input.discountAmount || 0,
+          p_discount_type: input.discountType || null,
+          p_amount_tendered: input.amountTendered || null,
+        })
+        data = fallback6.data
+        error = fallback6.error
+      }
     }
 
     if (error) {
@@ -176,59 +223,76 @@ export async function processSaleAction(input: ProcessSaleInput) {
     }
   }
 
-  // Dual-persistence fallback for metadata if customer bought on credit
+  // Dual-persistence fallback for metadata only if this customer exists in user_metadata
   if (input.paymentMethod === "credit" && input.customerId && user.user_metadata) {
     try {
       const metaKey = `business_customers_${input.businessId}`
-      const metaCustomers = (user.user_metadata[metaKey] as Array<{ id: string; current_debt: number }>) || []
-      const totalSale = Number(
-        (data as { total_amount?: number })?.total_amount ??
-          input.items.reduce((acc, it) => acc + it.quantity * it.unit_price, 0) -
-            (input.discountAmount || 0)
-      )
-      const updatedMeta = metaCustomers.map((c) =>
-        c.id === input.customerId
-          ? { ...c, current_debt: Number(c.current_debt || 0) + totalSale, updated_at: new Date().toISOString() }
-          : c
-      )
-      await supabase.auth
-        .updateUser({
-          data: {
-            [metaKey]: updatedMeta,
-          },
-        })
-        .catch(() => null)
+      const metaCustomers =
+        (user.user_metadata[metaKey] as Array<{ id: string; current_debt: number }>) || []
+      const hasMetaCustomer = metaCustomers.some((c) => c.id === input.customerId)
+
+      if (hasMetaCustomer) {
+        const totalSale = Number(
+          (data as { total_amount?: number })?.total_amount ??
+            input.items.reduce((acc, it) => acc + it.quantity * it.unit_price, 0) -
+              (input.discountAmount || 0)
+        )
+        const updatedMeta = metaCustomers.map((c) =>
+          c.id === input.customerId
+            ? {
+                ...c,
+                current_debt: Number(c.current_debt || 0) + totalSale,
+                updated_at: new Date().toISOString(),
+              }
+            : c
+        )
+        await supabase.auth
+          .updateUser({
+            data: {
+              [metaKey]: updatedMeta,
+            },
+          })
+          .catch(() => null)
+      }
     } catch {
       // Non-blocking fallback
     }
   }
 
-  // Persist delivery status ('pending' or 'delivered')
+  // Only update delivery_status separately when using the legacy RPC fallback
   const createdSaleId = (data as { sale_id?: string })?.sale_id
-  const targetDeliveryStatus = input.deliveryStatus || "delivered"
-
-  if (createdSaleId) {
+  if (usedLegacyRpcFallback && createdSaleId && targetDeliveryStatus !== "delivered") {
+    let dbDeliveryUpdateFailed = false
     try {
-      await supabase
+      const { error: deliveryUpdateError } = await supabase
         .from("sales")
         .update({ delivery_status: targetDeliveryStatus })
         .eq("id", createdSaleId)
+
+      if (deliveryUpdateError) {
+        dbDeliveryUpdateFailed = true
+      }
     } catch {
-      // Non-blocking if column not yet added to remote DB
+      dbDeliveryUpdateFailed = true
     }
 
-    // Mirror in user_metadata for resilient zero-downtime fallback
-    if (user.user_metadata) {
+    // Mirror in user_metadata only if the DB does not support delivery_status yet (capped to latest 50)
+    if (dbDeliveryUpdateFailed && user.user_metadata) {
       try {
         const metaStatusKey = `business_orders_status_${input.businessId}`
-        const currentStatuses =
-          (user.user_metadata[metaStatusKey] as Record<string, "pending" | "delivered">) || {}
-        currentStatuses[createdSaleId] = targetDeliveryStatus
+        const currentStatuses = user.user_metadata[metaStatusKey] as
+          | Record<string, "pending" | "delivered">
+          | undefined
+        const cappedStatuses = buildCappedOrderStatusMap(
+          currentStatuses,
+          createdSaleId,
+          targetDeliveryStatus
+        )
 
         await supabase.auth
           .updateUser({
             data: {
-              [metaStatusKey]: currentStatuses,
+              [metaStatusKey]: cappedStatuses,
             },
           })
           .catch(() => null)
@@ -238,10 +302,13 @@ export async function processSaleAction(input: ProcessSaleInput) {
     }
   }
 
-  revalidatePath("/dashboard/pos")
-  revalidatePath("/dashboard")
-  revalidatePath("/dashboard/orders")
-  revalidatePath("/dashboard/customers")
+  if (targetDeliveryStatus === "pending") {
+    revalidatePath("/dashboard/orders")
+  }
+  if (input.paymentMethod === "credit") {
+    revalidatePath("/dashboard/customers")
+  }
+
   return {
     success: true,
     data: {
@@ -266,28 +333,34 @@ export async function updateSaleDeliveryStatusAction(
   }
 
   // 1. Try PostgreSQL update
+  let dbUpdateFailed = false
   try {
-    await supabase
+    const { error: updateError } = await supabase
       .from("sales")
       .update({ delivery_status: deliveryStatus })
       .eq("id", saleId)
       .eq("business_id", businessId)
+
+    if (updateError) {
+      dbUpdateFailed = true
+    }
   } catch {
-    // Non-blocking
+    dbUpdateFailed = true
   }
 
-  // 2. Mirror in user_metadata for zero-migration fallback
-  if (user.user_metadata) {
+  // 2. Mirror in user_metadata only if the DB update failed (capped to latest 50 entries)
+  if (dbUpdateFailed && user.user_metadata) {
     try {
       const metaStatusKey = `business_orders_status_${businessId}`
-      const currentStatuses =
-        (user.user_metadata[metaStatusKey] as Record<string, "pending" | "delivered">) || {}
-      currentStatuses[saleId] = deliveryStatus
+      const currentStatuses = user.user_metadata[metaStatusKey] as
+        | Record<string, "pending" | "delivered">
+        | undefined
+      const cappedStatuses = buildCappedOrderStatusMap(currentStatuses, saleId, deliveryStatus)
 
       await supabase.auth
         .updateUser({
           data: {
-            [metaStatusKey]: currentStatuses,
+            [metaStatusKey]: cappedStatuses,
           },
         })
         .catch(() => null)
@@ -297,6 +370,5 @@ export async function updateSaleDeliveryStatusAction(
   }
 
   revalidatePath("/dashboard/orders")
-  revalidatePath("/dashboard/pos")
   return { success: true, deliveryStatus }
 }

@@ -87,8 +87,8 @@ export function PosTerminal({
   initialCustomers = [],
 }: PosTerminalProps) {
   const theme = getBusinessTheme(industry)
-  const [products] = useState<ProductItem[]>(initialProducts)
-  const [customers] = useState<CustomerPosItem[]>(initialCustomers)
+  const [products, setProducts] = useState<ProductItem[]>(initialProducts)
+  const [customerList, setCustomerList] = useState<CustomerPosItem[]>(initialCustomers)
   const [cart, setCart] = useState<CartItem[]>([])
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedCategory, setSelectedCategory] = useState<string>("all")
@@ -130,7 +130,7 @@ export function PosTerminal({
   const barcodeInputRef = useRef<HTMLInputElement>(null)
 
   // Filter customers for credit / fiado search
-  const filteredCustomers = customers.filter((c) => {
+  const filteredCustomers = customerList.filter((c) => {
     const q = customerSearchQuery.toLowerCase().trim()
     if (!q) return true
     return (
@@ -361,8 +361,34 @@ export function PosTerminal({
         return
       }
 
+      // Sync local product stock immediately without reloading the POS route
+      const soldById = new Map<string, number>()
+      for (const item of cart) {
+        soldById.set(item.product_id, (soldById.get(item.product_id) ?? 0) + item.quantity)
+      }
+      setProducts((prev) =>
+        prev.map((p) => {
+          const sold = soldById.get(p.id)
+          return sold ? { ...p, stock: Number((p.stock - sold).toFixed(2)) } : p
+        })
+      )
+
       // Success
-      const selCustomer = customers.find((c) => c.id === selectedCustomerId)
+      const selCustomer = customerList.find((c) => c.id === selectedCustomerId)
+      const rpcNewDebt = (res.data as { new_debt?: number } | undefined)?.new_debt
+      const newDebt =
+        paymentMethod === "credit"
+          ? Number(rpcNewDebt) || Number(selCustomer?.current_debt || 0) + total
+          : undefined
+
+      if (paymentMethod === "credit" && selectedCustomerId && newDebt !== undefined) {
+        setCustomerList((prev) =>
+          prev.map((c) =>
+            c.id === selectedCustomerId ? { ...c, current_debt: newDebt } : c
+          )
+        )
+      }
+
       setCompletedSale({
         saleId: (res.data as { sale_id: string })?.sale_id || "TICKET-001",
         total,
@@ -372,10 +398,7 @@ export function PosTerminal({
         deliveryStatus: theme.vertical === "food" ? deliveryStatus : "delivered",
         customerName: paymentMethod === "credit" ? selCustomer?.name : undefined,
         customerPhone: paymentMethod === "credit" ? selCustomer?.phone : undefined,
-        newDebt:
-          paymentMethod === "credit"
-            ? Number((res.data as any)?.new_debt) || Number(selCustomer?.current_debt || 0) + total
-            : undefined,
+        newDebt,
         timestamp: new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }),
       })
 
@@ -875,7 +898,7 @@ export function PosTerminal({
                     <div className="max-h-40 overflow-y-auto space-y-1 pr-1 divide-y divide-purple-100">
                       {filteredCustomers.length === 0 ? (
                         <div className="py-4 text-center text-xs text-neutral-500">
-                          {customers.length === 0 ? (
+                          {customerList.length === 0 ? (
                             <div className="space-y-1">
                               <p className="font-semibold text-neutral-700">No hay clientes dados de alta</p>
                               <a
@@ -940,7 +963,7 @@ export function PosTerminal({
                   </div>
                 ) : (
                   (() => {
-                    const sel = customers.find((c) => c.id === selectedCustomerId)
+                    const sel = customerList.find((c) => c.id === selectedCustomerId)
                     if (!sel) return null
                     const newDebt = sel.current_debt + total
                     const exceeds = sel.credit_limit > 0 && newDebt > sel.credit_limit

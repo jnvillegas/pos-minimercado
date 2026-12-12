@@ -444,8 +444,17 @@ alter table public.sales drop constraint if exists sales_payment_method_check;
 alter table public.sales add constraint sales_payment_method_check
   check (payment_method in ('cash', 'transfer', 'debit_card', 'credit_card', 'credit'));
 
--- 4. Overload and update create_sale RPC to support 'credit' payment method and link to customer
+-- 4. Delivery status for food & takeaway verticals ('pending' / 'delivered')
+alter table public.sales
+  add column if not exists delivery_status text not null default 'delivered'
+  check (delivery_status in ('pending', 'delivered'));
+
+create index if not exists idx_sales_delivery_status
+  on public.sales (business_id, delivery_status, created_at desc);
+
+-- 5. Overload and update create_sale RPC to support 'credit' payment method, customer linking, and atomic delivery_status
 drop function if exists public.create_sale(uuid, jsonb, text, numeric, text, numeric);
+drop function if exists public.create_sale(uuid, jsonb, text, numeric, text, numeric, uuid);
 
 create or replace function public.create_sale(
   p_business_id uuid,
@@ -454,13 +463,14 @@ create or replace function public.create_sale(
   p_discount_amount numeric default 0.00,
   p_discount_type text default null,
   p_amount_tendered numeric default null,
-  p_customer_id uuid default null
+  p_customer_id uuid default null,
+  p_delivery_status text default 'delivered'
 )
 returns jsonb
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   v_user_id uuid;
   v_shift_id uuid;
@@ -477,6 +487,7 @@ declare
   v_barcode text;
   v_item_subtotal numeric;
   v_new_balance numeric := 0.00;
+  v_delivery_status text := coalesce(nullif(trim(p_delivery_status), ''), 'delivered');
 begin
   v_user_id := auth.uid();
   if v_user_id is null then
@@ -485,6 +496,10 @@ begin
 
   if not public.is_business_member(p_business_id) then
     raise exception 'User is not a member of this business';
+  end if;
+
+  if v_delivery_status not in ('pending', 'delivered') then
+    raise exception 'Invalid delivery status: %', v_delivery_status;
   end if;
 
   -- 1. Check or auto-provision active cash shift if not open
@@ -532,15 +547,15 @@ begin
     v_change_due := greatest(0.00, coalesce(p_amount_tendered, v_total) - v_total);
   end if;
 
-  -- 4. Insert sales record
+  -- 4. Insert sales record with delivery_status atomically
   insert into public.sales (
     business_id, shift_id, user_id, customer_id, subtotal,
     discount_amount, discount_type, total_amount,
-    payment_method, amount_tendered, change_due, status
+    payment_method, amount_tendered, change_due, status, delivery_status
   ) values (
     p_business_id, v_shift_id, v_user_id, p_customer_id, v_subtotal,
     coalesce(p_discount_amount, 0.00), p_discount_type, v_total,
-    p_payment_method, p_amount_tendered, v_change_due, 'completed'
+    p_payment_method, p_amount_tendered, v_change_due, 'completed', v_delivery_status
   )
   returning id into v_sale_id;
 
@@ -595,20 +610,13 @@ begin
     'change_due', v_change_due,
     'status', 'completed',
     'customer_id', p_customer_id,
-    'new_debt', v_new_balance
+    'new_debt', v_new_balance,
+    'delivery_status', v_delivery_status
   );
 end;
-$;
+$$;
 
-grant execute on function public.create_sale(uuid, jsonb, text, numeric, text, numeric, uuid) to authenticated, service_role;
-
--- 5. Delivery status for food & takeaway verticals ('pending' / 'delivered')
-alter table public.sales
-  add column if not exists delivery_status text not null default 'delivered'
-  check (delivery_status in ('pending', 'delivered'));
-
-create index if not exists idx_sales_delivery_status
-  on public.sales (business_id, delivery_status, created_at desc);
+grant execute on function public.create_sale(uuid, jsonb, text, numeric, text, numeric, uuid, text) to authenticated, service_role;
 
 -- 6. Delete Business & Delete Own User Account RPCs
 create or replace function public.delete_business_account(p_business_id uuid)

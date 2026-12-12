@@ -43,7 +43,7 @@ export default async function ProfilePage() {
     // Fallback: Fetch directly from tables
     const { data: userProfile } = await supabase
       .from("user_profiles")
-      .select("*")
+      .select("full_name, phone, dni_cuil, alias, avatar_url")
       .eq("id", user.id)
       .maybeSingle()
 

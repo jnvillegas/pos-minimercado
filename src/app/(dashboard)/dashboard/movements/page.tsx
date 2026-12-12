@@ -49,7 +49,9 @@ export default async function MovementsPage() {
       .limit(100),
     supabase
       .from("cash_movements")
-      .select("*")
+      .select(
+        "id, type, category, concept, amount, payment_method, created_at, notes, shift_id"
+      )
       .eq("business_id", business.id)
       .order("created_at", { ascending: false })
       .limit(100),

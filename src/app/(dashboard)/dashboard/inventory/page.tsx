@@ -24,7 +24,8 @@ export default async function InventoryPage() {
         .from("categories")
         .select("id, name")
         .eq("business_id", business.id)
-        .order("name", { ascending: true }),
+        .order("name", { ascending: true })
+        .limit(500),
       (async (): Promise<{ id: string; name: string }[] | null> => {
         try {
           const res = await supabase
@@ -33,6 +34,7 @@ export default async function InventoryPage() {
             .eq("business_id", business.id)
             .eq("is_active", true)
             .order("name", { ascending: true })
+            .limit(500)
           return res.data
         } catch {
           return []
@@ -47,6 +49,7 @@ export default async function InventoryPage() {
           .eq("business_id", business.id)
           .eq("is_active", true)
           .order("name", { ascending: true })
+          .limit(1000)
 
         if (!primaryProductsRes.error && primaryProductsRes.data) {
           return primaryProductsRes.data as Record<string, unknown>[]
@@ -61,6 +64,7 @@ export default async function InventoryPage() {
           .eq("business_id", business.id)
           .eq("is_active", true)
           .order("name", { ascending: true })
+          .limit(1000)
         return fallbackRes.data as Record<string, unknown>[] | null
       })(),
     ])

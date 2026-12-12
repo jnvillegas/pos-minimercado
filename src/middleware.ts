@@ -40,12 +40,13 @@ export async function middleware(request: NextRequest) {
   }
 
   // 2. Authenticated users route protection & redirection
+  // Note: /dashboard/* membership validation is handled by DashboardLayout via React.cache()
+  // (getActiveBusinessContext), avoiding a redundant business_members DB round-trip here.
   if (user) {
     const isAuthRoute = pathname === "/login" || pathname === "/register"
     const isOnboardingRoute = pathname === "/onboarding"
-    const isDashboardRoute = pathname.startsWith("/dashboard")
 
-    if (isAuthRoute || isOnboardingRoute || isDashboardRoute) {
+    if (isAuthRoute || isOnboardingRoute) {
       const { count } = await supabase
         .from("business_members")
         .select("id", { count: "exact", head: true })
@@ -67,12 +68,6 @@ export async function middleware(request: NextRequest) {
       if (isOnboardingRoute && hasBusiness) {
         const redirectUrl = request.nextUrl.clone()
         redirectUrl.pathname = "/dashboard"
-        return NextResponse.redirect(redirectUrl)
-      }
-
-      if (isDashboardRoute && !hasBusiness) {
-        const redirectUrl = request.nextUrl.clone()
-        redirectUrl.pathname = "/login"
         return NextResponse.redirect(redirectUrl)
       }
     }

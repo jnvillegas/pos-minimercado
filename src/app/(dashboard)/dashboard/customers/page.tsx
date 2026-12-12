@@ -18,9 +18,12 @@ export default async function CustomersPage() {
   try {
     const { data } = await supabase
       .from("customers")
-      .select("*")
+      .select(
+        "id, business_id, name, phone, email, dni_cuil, address, current_debt, credit_limit, notes, is_active, created_at"
+      )
       .eq("business_id", business.id)
       .order("name", { ascending: true })
+      .limit(500)
 
     if (data) {
       dbCustomers = data as CustomerRecord[]
@@ -37,31 +40,6 @@ export default async function CustomersPage() {
   const combinedMap = new Map<string, CustomerRecord>()
   metaCustomers.forEach((c) => combinedMap.set(c.id, c))
   dbCustomers.forEach((c) => combinedMap.set(c.id, c))
-
-  // Auto-sync missing metadata customers to PostgreSQL table now that table exists
-  const missingInDb = metaCustomers.filter((mc) => !dbCustomers.some((dc) => dc.id === mc.id))
-  if (missingInDb.length > 0) {
-    try {
-      await supabase.from("customers").upsert(
-        missingInDb.map((c) => ({
-          id: c.id,
-          business_id: business.id,
-          name: c.name,
-          phone: c.phone || "",
-          email: c.email || "",
-          dni_cuil: c.dni_cuil || "",
-          address: c.address || "",
-          current_debt: Number(c.current_debt || 0),
-          credit_limit: Number(c.credit_limit || 0),
-          notes: c.notes || "",
-          is_active: c.is_active ?? true,
-        })),
-        { onConflict: "id" }
-      )
-    } catch {
-      // Non-blocking
-    }
-  }
 
   const customersList = Array.from(combinedMap.values()).sort((a, b) =>
     a.name.localeCompare(b.name, "es", { sensitivity: "base" })

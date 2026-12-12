@@ -16,18 +16,21 @@ export default async function CashRegisterPage() {
 
   const supabase = await createClient()
 
+  const shiftColumns =
+    "id, business_id, opened_by, closed_by, opened_at, closed_at, initial_cash, expected_cash, actual_cash, difference, notes, status, created_at"
+
   // 1. Fetch current open shift (if any) and shift history (last 30 shifts) in parallel
   const [{ data: rawActiveShift }, { data: rawHistory }] = await Promise.all([
     supabase
       .from("cash_shifts")
-      .select("*")
+      .select(shiftColumns)
       .eq("business_id", business.id)
       .eq("status", "open")
       .limit(1)
       .maybeSingle(),
     supabase
       .from("cash_shifts")
-      .select("*")
+      .select(shiftColumns)
       .eq("business_id", business.id)
       .order("created_at", { ascending: false })
       .limit(30),

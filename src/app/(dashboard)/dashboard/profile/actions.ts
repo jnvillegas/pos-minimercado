@@ -76,7 +76,7 @@ export async function updateProfileAction(data: ProfileUpdateInput) {
     // Non-blocking if table is not yet migrated on remote environment
   }
 
-  revalidatePath("/", "layout")
+  revalidatePath("/dashboard", "layout")
   revalidatePath("/dashboard/profile")
 
   return { success: true }

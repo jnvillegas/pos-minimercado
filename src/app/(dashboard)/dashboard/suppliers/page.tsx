@@ -19,9 +19,12 @@ export default async function SuppliersPage() {
       try {
         const { data } = await supabase
           .from("suppliers")
-          .select("*")
+          .select(
+            "id, business_id, name, contact_name, phone, email, cuit, delivery_days, payment_info, notes, is_active, created_at"
+          )
           .eq("business_id", business.id)
           .order("name", { ascending: true })
+          .limit(300)
 
         return data ? (data as SupplierRecord[]) : []
       } catch {
@@ -35,6 +38,7 @@ export default async function SuppliersPage() {
           .select("supplier_id")
           .eq("business_id", business.id)
           .eq("is_active", true)
+          .limit(1000)
         return data
       } catch {
         // If supplier_id column is not yet present on remote DB

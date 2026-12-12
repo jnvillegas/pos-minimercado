@@ -1,9 +1,15 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
-import { loginSchema, registerSchema } from "@/lib/validations/auth"
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from "@/lib/validations/auth"
 
 function formatAuthError(message: string): string {
   if (message.toLowerCase().includes("fetch failed")) {
@@ -18,7 +24,39 @@ function formatAuthError(message: string): string {
   if (message.toLowerCase().includes("signups not allowed")) {
     return "El registro está deshabilitado en Supabase. Activá 'Allow new users to sign up' en Authentication → Providers / Sign In & Up."
   }
+  if (message.toLowerCase().includes("email not confirmed")) {
+    return "Tu correo todavía no fue confirmado. Revisá tu casilla de entrada o spam."
+  }
+  if (
+    message.toLowerCase().includes("rate limit") ||
+    message.toLowerCase().includes("for security purposes")
+  ) {
+    return "Demasiados intentos seguidos. Esperá un minuto e intentá nuevamente."
+  }
   return message
+}
+
+async function getRequestOrigin(): Promise<string> {
+  if (process.env.NEXT_PUBLIC_SITE_URL) {
+    return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/+$/, "")
+  }
+
+  const headersList = await headers()
+  const rawForwardedProto = headersList.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase()
+  const safeProto = rawForwardedProto === "http" || rawForwardedProto === "https" ? rawForwardedProto : null
+
+  const forwardedHost = headersList.get("x-forwarded-host")?.split(",")[0]?.trim()
+  if (forwardedHost) {
+    return `${safeProto || "https"}://${forwardedHost}`
+  }
+
+  const host = headersList.get("host")?.split(",")[0]?.trim()
+  if (host) {
+    const isLocal = host.startsWith("localhost") || host.startsWith("127.0.0.1")
+    return `${safeProto || (isLocal ? "http" : "https")}://${host}`
+  }
+
+  return "http://localhost:3000"
 }
 
 export async function signInAction(formData: FormData) {
@@ -128,4 +166,78 @@ export async function signOutAction() {
   await supabase.auth.signOut()
   revalidatePath("/", "layout")
   redirect("/login")
+}
+
+export async function forgotPasswordAction(formData: FormData) {
+  const rawData = {
+    email: formData.get("email"),
+  }
+
+  const parsed = forgotPasswordSchema.safeParse(rawData)
+  if (!parsed.success) {
+    return {
+      error: parsed.error.issues[0]?.message || "Datos inválidos",
+    }
+  }
+
+  const origin = await getRequestOrigin()
+  const supabase = await createClient()
+
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    redirectTo: `${origin}/auth/callback?next=/reset-password`,
+  })
+
+  if (error) {
+    return {
+      error: formatAuthError(error.message),
+    }
+  }
+
+  return {
+    success: true,
+    message:
+      "Si el correo está registrado, te enviamos un enlace para restablecer tu contraseña. Revisá tu bandeja de entrada o spam.",
+  }
+}
+
+export async function resetPasswordAction(formData: FormData) {
+  const rawData = {
+    password: formData.get("password"),
+    confirmPassword: formData.get("confirmPassword"),
+  }
+
+  const parsed = resetPasswordSchema.safeParse(rawData)
+  if (!parsed.success) {
+    return {
+      error: parsed.error.issues[0]?.message || "Datos inválidos",
+    }
+  }
+
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) {
+    return {
+      error: "El enlace de recuperación expiró o es inválido. Solicitá uno nuevo.",
+    }
+  }
+
+  const { error } = await supabase.auth.updateUser({
+    password: parsed.data.password,
+  })
+
+  if (error) {
+    return {
+      error: formatAuthError(error.message),
+    }
+  }
+
+  revalidatePath("/", "layout")
+
+  return {
+    success: true,
+    message: "Tu contraseña se actualizó correctamente. Ya podés iniciar sesión.",
+  }
 }

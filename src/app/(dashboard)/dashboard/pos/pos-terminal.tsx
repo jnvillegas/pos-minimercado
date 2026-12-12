@@ -2,8 +2,16 @@
 
 import React, { useState, useRef, useEffect, useTransition } from "react"
 import Link from "next/link"
+import dynamic from "next/dynamic"
 import { processSaleAction, CartItemPayload } from "./actions"
-import { CameraScannerModal } from "@/components/pos/camera-scanner-modal"
+
+const CameraScannerModal = dynamic(
+  () =>
+    import("@/components/pos/camera-scanner-modal").then(
+      (m) => m.CameraScannerModal
+    ),
+  { ssr: false }
+)
 import {
   Barcode,
   Camera,
@@ -1273,12 +1281,14 @@ export function PosTerminal({
         </div>
       )}
 
-      {/* Camera Barcode Scanner Modal */}
-      <CameraScannerModal
-        isOpen={isCameraScannerOpen}
-        onClose={() => setIsCameraScannerOpen(false)}
-        onScan={processBarcode}
-      />
+      {/* Camera Barcode Scanner Modal (code-split, mounted on demand) */}
+      {isCameraScannerOpen && (
+        <CameraScannerModal
+          isOpen={isCameraScannerOpen}
+          onClose={() => setIsCameraScannerOpen(false)}
+          onScan={processBarcode}
+        />
+      )}
     </div>
   )
 }

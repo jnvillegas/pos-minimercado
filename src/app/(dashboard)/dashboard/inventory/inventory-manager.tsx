@@ -23,7 +23,6 @@ import {
   Truck,
 } from "lucide-react"
 import Link from "next/link"
-import * as XLSX from "xlsx"
 import {
   createProductAction,
   updateProductAction,
@@ -224,41 +223,46 @@ export function InventoryManager({
   }
 
   // Template Download
-  const handleDownloadTemplate = () => {
-    const templateData = [
-      {
-        Nombre: "Detergente Magistral 500ml",
-        CodigoDeBarras: "7791290001015",
-        Categoria: "Lavandería y Limpieza",
-        PrecioCosto: 1400,
-        PrecioVenta: 2200,
-        Stock: 25,
-        StockMinimo: 5,
-      },
-      {
-        Nombre: "Galletitas Oreo 118g",
-        CodigoDeBarras: "7791290002029",
-        Categoria: "Almacén y Galletitas",
-        PrecioCosto: 950,
-        PrecioVenta: 1500,
-        Stock: 18,
-        StockMinimo: 6,
-      },
-      {
-        Nombre: "Coca-Cola 2.25L",
-        CodigoDeBarras: "7791290003019",
-        Categoria: "Bebidas",
-        PrecioCosto: 2100,
-        PrecioVenta: 3200,
-        Stock: 12,
-        StockMinimo: 4,
-      },
-    ]
+  const handleDownloadTemplate = async () => {
+    try {
+      const XLSX = await import("xlsx")
+      const templateData = [
+        {
+          Nombre: "Detergente Magistral 500ml",
+          CodigoDeBarras: "7791290001015",
+          Categoria: "Lavandería y Limpieza",
+          PrecioCosto: 1400,
+          PrecioVenta: 2200,
+          Stock: 25,
+          StockMinimo: 5,
+        },
+        {
+          Nombre: "Galletitas Oreo 118g",
+          CodigoDeBarras: "7791290002029",
+          Categoria: "Almacén y Galletitas",
+          PrecioCosto: 950,
+          PrecioVenta: 1500,
+          Stock: 18,
+          StockMinimo: 6,
+        },
+        {
+          Nombre: "Coca-Cola 2.25L",
+          CodigoDeBarras: "7791290003019",
+          Categoria: "Bebidas",
+          PrecioCosto: 2100,
+          PrecioVenta: 3200,
+          Stock: 12,
+          StockMinimo: 4,
+        },
+      ]
 
-    const worksheet = XLSX.utils.json_to_sheet(templateData)
-    const workbook = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Plantilla_Productos")
-    XLSX.writeFile(workbook, "plantilla_importacion_productos.xlsx")
+      const worksheet = XLSX.utils.json_to_sheet(templateData)
+      const workbook = XLSX.utils.book_new()
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Plantilla_Productos")
+      XLSX.writeFile(workbook, "plantilla_importacion_productos.xlsx")
+    } catch {
+      showNotification("No se pudo generar la plantilla Excel. Intentá nuevamente.", true)
+    }
   }
 
   return (
@@ -528,6 +532,8 @@ export function InventoryManager({
                               <img
                                 src={p.image_url}
                                 alt={p.name}
+                                loading="lazy"
+                                decoding="async"
                                 className="w-full h-full object-cover rounded-xl"
                               />
                             ) : (
@@ -1371,8 +1377,9 @@ function BulkImportModal({
     setParsingError(null)
 
     const reader = new FileReader()
-    reader.onload = (evt) => {
+    reader.onload = async (evt) => {
       try {
+        const XLSX = await import("xlsx")
         const data = evt.target?.result
         const workbook = XLSX.read(data, { type: "binary" })
         const sheetName = workbook.SheetNames[0]

@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState, useEffect } from "react"
+import Image from "next/image"
 import { BrandLogo } from "@/components/brand/brand-logo"
 
 interface CarouselSlide {
@@ -44,33 +45,49 @@ const SLIDES: CarouselSlide[] = [
 
 export function AuthCarouselShell({ children }: { children: React.ReactNode }) {
   const [activeIndex, setActiveIndex] = useState(0)
+  const [isDesktop, setIsDesktop] = useState(false)
 
   useEffect(() => {
+    const mediaQuery = window.matchMedia("(min-width: 1024px)")
+    const handleChange = () => setIsDesktop(mediaQuery.matches)
+    handleChange()
+    mediaQuery.addEventListener("change", handleChange)
+    return () => mediaQuery.removeEventListener("change", handleChange)
+  }, [])
+
+  useEffect(() => {
+    if (!isDesktop) return
     const timer = setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % SLIDES.length)
     }, 5500)
     return () => clearInterval(timer)
-  }, [])
+  }, [isDesktop])
 
   const currentSlide = SLIDES[activeIndex]
 
   return (
     <div className="relative min-h-screen w-full overflow-hidden bg-neutral-950 flex flex-col lg:flex-row text-[#1F1F1F]">
-      {/* Background Carousel Images (full-bleed 100% viewport behind the floating card) */}
-      <div className="absolute inset-0 pointer-events-none hidden lg:block">
-        {SLIDES.map((slide, idx) => (
-          <img
-            key={slide.id}
-            src={slide.image}
-            alt={slide.label}
-            className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-700 ease-in-out ${
-              idx === activeIndex ? "opacity-100" : "opacity-0"
-            }`}
-          />
-        ))}
-        {/* Gradient overlay for high-contrast testimonial readability */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/15" />
-      </div>
+      {/* Background Carousel Images (full-bleed 100% viewport behind the floating card, desktop only) */}
+      {isDesktop && (
+        <div className="absolute inset-0 pointer-events-none hidden lg:block">
+          {SLIDES.map((slide, idx) => (
+            <Image
+              key={slide.id}
+              src={slide.image}
+              alt={slide.label}
+              fill
+              sizes="100vw"
+              quality={78}
+              priority={idx === 0}
+              className={`object-cover object-center transition-opacity duration-700 ease-in-out ${
+                idx === activeIndex ? "opacity-100" : "opacity-0"
+              }`}
+            />
+          ))}
+          {/* Gradient overlay for high-contrast testimonial readability */}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/15" />
+        </div>
+      )}
 
       {/* LEFT SIDE: Floating White Auth Card */}
       <div className="relative z-20 w-full lg:w-[440px] xl:w-[470px] shrink-0 p-3 sm:p-5 lg:p-6 min-h-screen lg:min-h-0 flex">

@@ -1,32 +1,46 @@
 "use client"
 
 import React, { useState, useTransition } from "react"
+import dynamic from "next/dynamic"
 import {
   DollarSign,
   TrendingUp,
   ShoppingBag,
   Download,
-  Clock,
-  CreditCard,
   Package,
   RefreshCw,
   Trophy,
 } from "lucide-react"
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  PieChart,
-  Pie,
-  Cell,
-  AreaChart,
-  Area,
-} from "recharts"
-import * as XLSX from "xlsx"
 import { fetchFinancialReportAction } from "./actions"
+
+const ReportsCharts = dynamic(
+  () => import("./reports-charts").then((m) => m.ReportsCharts),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="space-y-6 animate-pulse">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div className="lg:col-span-2 rounded-2xl bg-white border border-neutral-200 p-5 shadow-sm space-y-4">
+            <div className="h-4 w-56 rounded bg-neutral-200" />
+            <div className="h-64 w-full rounded-xl bg-neutral-100" />
+          </div>
+          <div className="rounded-2xl bg-white border border-neutral-200 p-5 shadow-sm space-y-4">
+            <div className="h-4 w-36 rounded bg-neutral-200" />
+            <div className="h-52 w-full rounded-xl bg-neutral-100" />
+            <div className="space-y-2 pt-2 border-t border-neutral-200/80">
+              <div className="h-3 w-full rounded bg-neutral-100" />
+              <div className="h-3 w-3/4 rounded bg-neutral-100" />
+            </div>
+          </div>
+        </div>
+        <div className="rounded-2xl bg-white border border-neutral-200 p-5 shadow-sm space-y-4">
+          <div className="h-4 w-64 rounded bg-neutral-200" />
+          <div className="h-56 w-full rounded-xl bg-neutral-100" />
+        </div>
+      </div>
+    ),
+  }
+)
 
 export interface FinancialReportData {
   gross_revenue: number
@@ -67,8 +81,6 @@ interface ReportsViewProps {
 
 type PeriodPreset = "today" | "7days" | "30days" | "this_month"
 
-const PIE_COLORS = ["#10b981", "#3b82f6", "#f59e0b", "#8b5cf6", "#ec4899"]
-
 export function ReportsView({
   initialReport,
   businessId,
@@ -77,6 +89,7 @@ export function ReportsView({
   const [report, setReport] = useState<FinancialReportData>(initialReport)
   const [activePeriod, setActivePeriod] = useState<PeriodPreset>("30days")
   const [productSortBy, setProductSortBy] = useState<"profit" | "units">("profit")
+  const [exportError, setExportError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
   const formatMoney = (amount: number) => {
@@ -124,44 +137,50 @@ export function ReportsView({
   }
 
   // Excel Multi-Tab Export
-  const handleExportExcel = () => {
-    const workbook = XLSX.utils.book_new()
+  const handleExportExcel = async () => {
+    setExportError(null)
+    try {
+      const XLSX = await import("xlsx")
+      const workbook = XLSX.utils.book_new()
 
-    // Sheet 1: Executive Summary
-    const summaryData = [
-      { Métrica: "Facturación Bruta (Ventas)", Valor: report.gross_revenue },
-      { Métrica: "Costo de Mercadería (COGS)", Valor: report.cogs },
-      { Métrica: "Ganancia Bruta", Valor: report.gross_profit },
-      { Métrica: "Margen Bruto (%)", Valor: `${report.margin_pct}%` },
-      { Métrica: "Cantidad Total de Ventas", Valor: report.sales_count },
-      { Métrica: "Ticket Promedio (AOV)", Valor: report.aov },
-    ]
-    const summarySheet = XLSX.utils.json_to_sheet(summaryData)
-    XLSX.utils.book_append_sheet(workbook, summarySheet, "Resumen Ejecutivo")
+      // Sheet 1: Executive Summary
+      const summaryData = [
+        { Métrica: "Facturación Bruta (Ventas)", Valor: report.gross_revenue },
+        { Métrica: "Costo de Mercadería (COGS)", Valor: report.cogs },
+        { Métrica: "Ganancia Bruta", Valor: report.gross_profit },
+        { Métrica: "Margen Bruto (%)", Valor: `${report.margin_pct}%` },
+        { Métrica: "Cantidad Total de Ventas", Valor: report.sales_count },
+        { Métrica: "Ticket Promedio (AOV)", Valor: report.aov },
+      ]
+      const summarySheet = XLSX.utils.json_to_sheet(summaryData)
+      XLSX.utils.book_append_sheet(workbook, summarySheet, "Resumen Ejecutivo")
 
-    // Sheet 2: Top Products
-    const productsData = (report.top_products || []).map((p, idx) => ({
-      Ranking: idx + 1,
-      Producto: p.product_name,
-      UnidadesVendidas: Number(p.units_sold),
-      Facturacion: Number(p.revenue),
-      CostoTotal: Number(p.cost),
-      GananciaNeta: Number(p.profit),
-      Margen: p.revenue > 0 ? `${Math.round((p.profit / p.revenue) * 100)}%` : "0%",
-    }))
-    const productsSheet = XLSX.utils.json_to_sheet(productsData)
-    XLSX.utils.book_append_sheet(workbook, productsSheet, "Top Productos")
+      // Sheet 2: Top Products
+      const productsData = (report.top_products || []).map((p, idx) => ({
+        Ranking: idx + 1,
+        Producto: p.product_name,
+        UnidadesVendidas: Number(p.units_sold),
+        Facturacion: Number(p.revenue),
+        CostoTotal: Number(p.cost),
+        GananciaNeta: Number(p.profit),
+        Margen: p.revenue > 0 ? `${Math.round((p.profit / p.revenue) * 100)}%` : "0%",
+      }))
+      const productsSheet = XLSX.utils.json_to_sheet(productsData)
+      XLSX.utils.book_append_sheet(workbook, productsSheet, "Top Productos")
 
-    // Sheet 3: Payment Methods
-    const paymentData = (report.payment_methods || []).map((pm) => ({
-      MetodoDePago: pm.payment_method,
-      CantidadOperaciones: pm.count,
-      TotalFacturado: Number(pm.total),
-    }))
-    const paymentSheet = XLSX.utils.json_to_sheet(paymentData)
-    XLSX.utils.book_append_sheet(workbook, paymentSheet, "Metodos de Pago")
+      // Sheet 3: Payment Methods
+      const paymentData = (report.payment_methods || []).map((pm) => ({
+        MetodoDePago: pm.payment_method,
+        CantidadOperaciones: pm.count,
+        TotalFacturado: Number(pm.total),
+      }))
+      const paymentSheet = XLSX.utils.json_to_sheet(paymentData)
+      XLSX.utils.book_append_sheet(workbook, paymentSheet, "Metodos de Pago")
 
-    XLSX.writeFile(workbook, `reporte_financiero_${activePeriod}.xlsx`)
+      XLSX.writeFile(workbook, `reporte_financiero_${activePeriod}.xlsx`)
+    } catch {
+      setExportError("No se pudo exportar el reporte a Excel. Intentá nuevamente.")
+    }
   }
 
   // Sorted Top Products
@@ -171,22 +190,6 @@ export function ReportsView({
     }
     return b.units_sold - a.units_sold
   })
-
-  // Format Payment Method Name
-  const formatPaymentName = (method: string) => {
-    switch (method) {
-      case "cash":
-        return "Efectivo"
-      case "transfer":
-        return "Transferencia"
-      case "debit_card":
-        return "Débito"
-      case "credit_card":
-        return "Crédito"
-      default:
-        return method
-    }
-  }
 
   return (
     <div className="space-y-6">
@@ -243,6 +246,20 @@ export function ReportsView({
         <div className="p-3 rounded-xl bg-white/60 border border-neutral-200 text-xs text-[#FE9820] flex items-center gap-2 animate-pulse">
           <RefreshCw className="w-3.5 h-3.5 animate-spin" />
           <span>Actualizando métricas financieras...</span>
+        </div>
+      )}
+
+      {/* Export error banner */}
+      {exportError && (
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700 flex items-center justify-between">
+          <span>{exportError}</span>
+          <button
+            type="button"
+            onClick={() => setExportError(null)}
+            className="text-red-500 hover:text-red-700 font-bold ml-3 cursor-pointer"
+          >
+            ✕
+          </button>
         </div>
       )}
 
@@ -311,196 +328,8 @@ export function ReportsView({
         </div>
       </div>
 
-      {/* Visual Analytics Charts Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Chart 1: Daily Revenue Trend (Area Chart) */}
-        <div className="lg:col-span-2 rounded-2xl bg-white border border-neutral-200 p-5 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-[#FE9820]" />
-              <h3 className="font-bold text-[#1F1F1F] text-sm">Evolución de Facturación Diaria</h3>
-            </div>
-            <span className="text-[11px] text-neutral-500">Monto total facturado por día</span>
-          </div>
-
-          <div className="h-64 w-full pt-2">
-            {report.daily_trend && report.daily_trend.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={report.daily_trend}>
-                  <defs>
-                    <linearGradient id="revenueGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis
-                    dataKey="sale_date"
-                    stroke="#737373"
-                    fontSize={11}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    stroke="#737373"
-                    fontSize={11}
-                    tickLine={false}
-                    tickFormatter={(val) => `$${val.toLocaleString("es-AR")}`}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "#171717",
-                      borderColor: "#262626",
-                      borderRadius: "12px",
-                      color: "#fff",
-                      fontSize: "12px",
-                    }}
-                    formatter={(value) => [`$${Number(value || 0).toLocaleString("es-AR")}`, "Venta"]}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="revenue"
-                    stroke="#f59e0b"
-                    strokeWidth={2.5}
-                    fillOpacity={1}
-                    fill="url(#revenueGrad)"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-full flex items-center justify-center text-xs text-neutral-500">
-                Sin ventas registradas en el período seleccionado.
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Chart 2: Payment Methods Share (Donut / Pie Chart) */}
-        <div className="rounded-2xl bg-white border border-neutral-200 p-5 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <CreditCard className="w-4 h-4 text-emerald-400" />
-              <h3 className="font-bold text-[#1F1F1F] text-sm">Métodos de Cobro</h3>
-            </div>
-          </div>
-
-          <div className="h-52 w-full">
-            {report.payment_methods && report.payment_methods.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={report.payment_methods}
-                    dataKey="total"
-                    nameKey="payment_method"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={45}
-                    outerRadius={75}
-                    paddingAngle={4}
-                  >
-                    {report.payment_methods.map((entry, index) => (
-                      <Cell
-                        key={`cell-${index}`}
-                        fill={PIE_COLORS[index % PIE_COLORS.length]}
-                      />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "#171717",
-                      borderColor: "#262626",
-                      borderRadius: "12px",
-                      color: "#fff",
-                      fontSize: "12px",
-                    }}
-                    formatter={(val) => [`$${Number(val || 0).toLocaleString("es-AR")}`, "Total"]}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-full flex items-center justify-center text-xs text-neutral-500">
-                Sin cobros registrados
-              </div>
-            )}
-          </div>
-
-          {/* Legend */}
-          <div className="space-y-1.5 pt-2 border-t border-neutral-200/80">
-            {(report.payment_methods || []).map((pm, idx) => (
-              <div
-                key={pm.payment_method}
-                className="flex items-center justify-between text-xs text-neutral-700"
-              >
-                <div className="flex items-center gap-2">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full"
-                    style={{ backgroundColor: PIE_COLORS[idx % PIE_COLORS.length] }}
-                  />
-                  <span>{formatPaymentName(pm.payment_method)}</span>
-                </div>
-                <span className="font-mono font-semibold">
-                  {formatMoney(Number(pm.total))}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Chart 3: Peak Hours Distribution (Bar Chart) */}
-      <div className="rounded-2xl bg-white border border-neutral-200 p-5 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Clock className="w-4 h-4 text-blue-400" />
-            <h3 className="font-bold text-[#1F1F1F] text-sm">
-              Horarios Pico de Atención (Volumen de Tickets)
-            </h3>
-          </div>
-          <span className="text-[11px] text-neutral-500">
-            Identificá las franjas horarias con mayor afluencia de clientes
-          </span>
-        </div>
-
-        <div className="h-56 w-full pt-2">
-          {report.hourly_distribution && report.hourly_distribution.length > 0 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={report.hourly_distribution}>
-                <XAxis
-                  dataKey="hour_of_day"
-                  stroke="#737373"
-                  fontSize={11}
-                  tickLine={false}
-                  tickFormatter={(val) => `${val}:00`}
-                />
-                <YAxis
-                  stroke="#737373"
-                  fontSize={11}
-                  tickLine={false}
-                  allowDecimals={false}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "#171717",
-                    borderColor: "#262626",
-                    borderRadius: "12px",
-                    color: "#fff",
-                    fontSize: "12px",
-                  }}
-                  formatter={(val) => [`${val || 0} operaciones`, "Tickets"]}
-                  labelFormatter={(lbl) => `Horario: ${lbl}:00 hs`}
-                />
-                <Bar
-                  dataKey="sales_count"
-                  fill="#3b82f6"
-                  radius={[6, 6, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          ) : (
-            <div className="h-full flex items-center justify-center text-xs text-neutral-500">
-              Sin datos de franja horaria en este período.
-            </div>
-          )}
-        </div>
-      </div>
+      {/* Visual Analytics Charts (code-split) */}
+      <ReportsCharts report={report} currency={currency} />
 
       {/* Section 4: Top 10 Best-Selling Products Table */}
       <div className="rounded-2xl bg-white border border-neutral-200 overflow-hidden shadow-sm">

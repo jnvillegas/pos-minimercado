@@ -17,52 +17,53 @@ export default async function InventoryPage() {
 
   const supabase = await createClient()
 
-  // Fetch categories
-  const { data: rawCategories } = await supabase
-    .from("categories")
-    .select("id, name")
-    .eq("business_id", business.id)
-    .order("name", { ascending: true })
+  // Fetch categories, active suppliers, and active products in parallel
+  const [{ data: rawCategories }, rawSuppliers, rawProducts] =
+    await Promise.all([
+      supabase
+        .from("categories")
+        .select("id, name")
+        .eq("business_id", business.id)
+        .order("name", { ascending: true }),
+      (async (): Promise<{ id: string; name: string }[] | null> => {
+        try {
+          const res = await supabase
+            .from("suppliers")
+            .select("id, name")
+            .eq("business_id", business.id)
+            .eq("is_active", true)
+            .order("name", { ascending: true })
+          return res.data
+        } catch {
+          return []
+        }
+      })(),
+      (async (): Promise<Record<string, unknown>[] | null> => {
+        const primaryProductsRes = await supabase
+          .from("products")
+          .select(
+            "id, name, barcode, category_id, supplier_id, cost_price, sale_price, stock, min_stock, image_url, is_active"
+          )
+          .eq("business_id", business.id)
+          .eq("is_active", true)
+          .order("name", { ascending: true })
 
-  // Fetch active suppliers
-  let rawSuppliers: { id: string; name: string }[] | null = null
-  try {
-    const res = await supabase
-      .from("suppliers")
-      .select("id, name")
-      .eq("business_id", business.id)
-      .eq("is_active", true)
-      .order("name", { ascending: true })
-    rawSuppliers = res.data
-  } catch {
-    rawSuppliers = []
-  }
+        if (!primaryProductsRes.error && primaryProductsRes.data) {
+          return primaryProductsRes.data as Record<string, unknown>[]
+        }
 
-  // Fetch products (all active products for this business)
-  let rawProducts: Record<string, unknown>[] | null = null
-  const primaryProductsRes = await supabase
-    .from("products")
-    .select(
-      "id, name, barcode, category_id, supplier_id, cost_price, sale_price, stock, min_stock, image_url, is_active"
-    )
-    .eq("business_id", business.id)
-    .eq("is_active", true)
-    .order("name", { ascending: true })
-
-  if (!primaryProductsRes.error && primaryProductsRes.data) {
-    rawProducts = primaryProductsRes.data as Record<string, unknown>[]
-  } else {
-    // Fallback if supplier_id column is missing on remote DB
-    const fallbackRes = await supabase
-      .from("products")
-      .select(
-        "id, name, barcode, category_id, cost_price, sale_price, stock, min_stock, image_url, is_active"
-      )
-      .eq("business_id", business.id)
-      .eq("is_active", true)
-      .order("name", { ascending: true })
-    rawProducts = fallbackRes.data as Record<string, unknown>[] | null
-  }
+        // Fallback if supplier_id column is missing on remote DB
+        const fallbackRes = await supabase
+          .from("products")
+          .select(
+            "id, name, barcode, category_id, cost_price, sale_price, stock, min_stock, image_url, is_active"
+          )
+          .eq("business_id", business.id)
+          .eq("is_active", true)
+          .order("name", { ascending: true })
+        return fallbackRes.data as Record<string, unknown>[] | null
+      })(),
+    ])
 
   const products: ProductRecord[] = (rawProducts || []).map((p) => ({
     id: String(p.id),

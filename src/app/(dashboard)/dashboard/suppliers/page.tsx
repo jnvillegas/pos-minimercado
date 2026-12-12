@@ -13,21 +13,35 @@ export default async function SuppliersPage() {
 
   const supabase = await createClient()
 
-  // 1. Fetch suppliers from DB table
-  let dbSuppliers: SupplierRecord[] = []
-  try {
-    const { data } = await supabase
-      .from("suppliers")
-      .select("*")
-      .eq("business_id", business.id)
-      .order("name", { ascending: true })
+  // 1. Fetch suppliers and product supplier_id counts in parallel (with error resilience)
+  const [dbSuppliers, prodData] = await Promise.all([
+    (async (): Promise<SupplierRecord[]> => {
+      try {
+        const { data } = await supabase
+          .from("suppliers")
+          .select("*")
+          .eq("business_id", business.id)
+          .order("name", { ascending: true })
 
-    if (data) {
-      dbSuppliers = data as SupplierRecord[]
-    }
-  } catch {
-    dbSuppliers = []
-  }
+        return data ? (data as SupplierRecord[]) : []
+      } catch {
+        return []
+      }
+    })(),
+    (async (): Promise<{ supplier_id: string | null }[] | null> => {
+      try {
+        const { data } = await supabase
+          .from("products")
+          .select("supplier_id")
+          .eq("business_id", business.id)
+          .eq("is_active", true)
+        return data
+      } catch {
+        // If supplier_id column is not yet present on remote DB
+        return null
+      }
+    })(),
+  ])
 
   // 2. Fetch metadata fallback (in case remote migrations are not yet applied)
   const metaSuppliers =
@@ -46,28 +60,18 @@ export default async function SuppliersPage() {
   }
 
   // 3. Count products linked per supplier
-  try {
-    const { data: prodData } = await supabase
-      .from("products")
-      .select("supplier_id")
-      .eq("business_id", business.id)
-      .eq("is_active", true)
+  if (prodData) {
+    const counts: Record<string, number> = {}
+    prodData.forEach((p) => {
+      if (p.supplier_id) {
+        counts[p.supplier_id] = (counts[p.supplier_id] || 0) + 1
+      }
+    })
 
-    if (prodData) {
-      const counts: Record<string, number> = {}
-      prodData.forEach((p) => {
-        if (p.supplier_id) {
-          counts[p.supplier_id] = (counts[p.supplier_id] || 0) + 1
-        }
-      })
-
-      suppliersList = suppliersList.map((s) => ({
-        ...s,
-        products_count: counts[s.id] || 0,
-      }))
-    }
-  } catch {
-    // If supplier_id column is not yet present on remote DB
+    suppliersList = suppliersList.map((s) => ({
+      ...s,
+      products_count: counts[s.id] || 0,
+    }))
   }
 
   return (

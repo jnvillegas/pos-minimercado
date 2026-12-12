@@ -1,7 +1,7 @@
 import React from "react"
 import { connection } from "next/server"
+import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
-import { requireOwner } from "@/lib/auth/rbac"
 import { getActiveBusinessContext } from "@/lib/auth/business-context"
 import {
   TeamManager,
@@ -13,27 +13,30 @@ export const instant = false
 
 export default async function TeamSettingsPage() {
   await connection()
-  const { user, business } = await getActiveBusinessContext()
+  const { user, business, role, isPlatformAdmin } =
+    await getActiveBusinessContext()
+
+  // RBAC: strictly owner (or platform admin) only (avoids redundant auth/DB round-trips)
+  if (!isPlatformAdmin && role !== "owner") {
+    redirect("/dashboard")
+  }
 
   const supabase = await createClient()
 
-  // RBAC: strictly owner only
-  await requireOwner(business.id)
-
-  // Fetch all members of this business
-  const { data: rawMembers } = await supabase
-    .from("business_members")
-    .select("id, user_id, role, created_at")
-    .eq("business_id", business.id)
-    .order("created_at", { ascending: true })
-
-  // Fetch all pending invitations
-  const { data: rawInvitations } = await supabase
-    .from("business_invitations")
-    .select("id, email, role, token, status, created_at, expires_at")
-    .eq("business_id", business.id)
-    .eq("status", "pending")
-    .order("created_at", { ascending: false })
+  // Fetch all members and pending invitations of this business in parallel
+  const [{ data: rawMembers }, { data: rawInvitations }] = await Promise.all([
+    supabase
+      .from("business_members")
+      .select("id, user_id, role, created_at")
+      .eq("business_id", business.id)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("business_invitations")
+      .select("id, email, role, token, status, created_at, expires_at")
+      .eq("business_id", business.id)
+      .eq("status", "pending")
+      .order("created_at", { ascending: false }),
+  ])
 
   const teamMembers: MemberRecord[] = (rawMembers || []).map((m) => ({
     id: m.id,

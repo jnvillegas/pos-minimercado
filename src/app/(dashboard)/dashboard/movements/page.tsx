@@ -15,47 +15,49 @@ export default async function MovementsPage() {
 
   const supabase = await createClient()
 
-  // Check if there is an active open shift
-  const { data: openShift } = await supabase
-    .from("cash_shifts")
-    .select("id")
-    .eq("business_id", business.id)
-    .eq("status", "open")
-    .limit(1)
-    .maybeSingle()
-
-  // Fetch POS Sales with line items
-  const { data: rawSales, error: salesError } = await supabase
-    .from("sales")
-    .select(`
-      id,
-      total_amount,
-      payment_method,
-      discount_amount,
-      created_at,
-      shift_id,
-      sale_items (
-        product_name,
-        quantity,
-        unit_price,
-        subtotal
-      )
-    `)
-    .eq("business_id", business.id)
-    .order("created_at", { ascending: false })
-    .limit(100)
+  // Fetch active open shift, POS sales with line items, and manual cash movements in parallel
+  const [
+    { data: openShift },
+    { data: rawSales, error: salesError },
+    { data: rawMovements, error: movementsError },
+  ] = await Promise.all([
+    supabase
+      .from("cash_shifts")
+      .select("id")
+      .eq("business_id", business.id)
+      .eq("status", "open")
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("sales")
+      .select(`
+        id,
+        total_amount,
+        payment_method,
+        discount_amount,
+        created_at,
+        shift_id,
+        sale_items (
+          product_name,
+          quantity,
+          unit_price,
+          subtotal
+        )
+      `)
+      .eq("business_id", business.id)
+      .order("created_at", { ascending: false })
+      .limit(100),
+    supabase
+      .from("cash_movements")
+      .select("*")
+      .eq("business_id", business.id)
+      .order("created_at", { ascending: false })
+      .limit(100),
+  ])
 
   if (salesError) {
     console.error("Error fetching sales for movements:", salesError)
   }
-
-  // Fetch manual cash movements
-  const { data: rawMovements, error: movementsError } = await supabase
-    .from("cash_movements")
-    .select("*")
-    .eq("business_id", business.id)
-    .order("created_at", { ascending: false })
-    .limit(100)
 
   if (movementsError) {
     console.error("Error fetching movements for movements page:", movementsError)

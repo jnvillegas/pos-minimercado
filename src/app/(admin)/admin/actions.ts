@@ -4,7 +4,10 @@ import { revalidatePath } from "next/cache"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
-import { requirePlatformAdmin } from "@/lib/auth/platform-admin"
+import {
+  requirePlatformAdmin,
+  getPlatformMetrics,
+} from "@/lib/auth/platform-admin"
 
 export interface PlatformMetrics {
   total_businesses: number
@@ -34,23 +37,11 @@ export async function fetchPlatformDataAction(): Promise<{
   await requirePlatformAdmin()
   const supabase = await createClient()
 
-  // 1. Fetch metrics
-  const { data: metricsData, error: metricsErr } = await supabase.rpc(
-    "get_platform_metrics"
-  )
-
-  // 2. Fetch businesses
-  const { data: businessesData, error: bizErr } = await supabase.rpc(
-    "list_platform_businesses"
-  )
-
-  const metrics: PlatformMetrics = metricsData || {
-    total_businesses: 0,
-    active_today: 0,
-    total_gmv: 0,
-    total_sales_count: 0,
-    total_products: 0,
-  }
+  // Run cached platform metrics and businesses RPC in parallel
+  const [metrics, { data: businessesData }] = await Promise.all([
+    getPlatformMetrics(),
+    supabase.rpc("list_platform_businesses"),
+  ])
 
   const businesses: PlatformBusiness[] = (businessesData || []).map(
     (b: Record<string, unknown>) => ({

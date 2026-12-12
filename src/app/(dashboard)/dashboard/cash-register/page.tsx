@@ -16,14 +16,22 @@ export default async function CashRegisterPage() {
 
   const supabase = await createClient()
 
-  // 1. Fetch current open shift (if any)
-  const { data: rawActiveShift } = await supabase
-    .from("cash_shifts")
-    .select("*")
-    .eq("business_id", business.id)
-    .eq("status", "open")
-    .limit(1)
-    .maybeSingle()
+  // 1. Fetch current open shift (if any) and shift history (last 30 shifts) in parallel
+  const [{ data: rawActiveShift }, { data: rawHistory }] = await Promise.all([
+    supabase
+      .from("cash_shifts")
+      .select("*")
+      .eq("business_id", business.id)
+      .eq("status", "open")
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("cash_shifts")
+      .select("*")
+      .eq("business_id", business.id)
+      .order("created_at", { ascending: false })
+      .limit(30),
+  ])
 
   let activeShift: ShiftRecord | null = null
   let activeMetrics: ShiftMetrics | null = null
@@ -45,7 +53,7 @@ export default async function CashRegisterPage() {
       created_at: rawActiveShift.created_at,
     }
 
-    // Call metrics RPC
+    // Call metrics RPC for the active shift
     const { data: metricsData } = await supabase.rpc("get_active_shift_metrics", {
       p_shift_id: rawActiveShift.id,
     })
@@ -65,14 +73,6 @@ export default async function CashRegisterPage() {
       }
     }
   }
-
-  // 2. Fetch shift history (last 30 shifts)
-  const { data: rawHistory } = await supabase
-    .from("cash_shifts")
-    .select("*")
-    .eq("business_id", business.id)
-    .order("created_at", { ascending: false })
-    .limit(30)
 
   const historyShifts: ShiftRecord[] = (rawHistory || []).map((s) => ({
     id: s.id,

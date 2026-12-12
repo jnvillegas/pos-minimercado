@@ -1,7 +1,7 @@
 import React from "react"
 import { connection } from "next/server"
+import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
-import { requireOwnerOrManager } from "@/lib/auth/rbac"
 import { getActiveBusinessContext } from "@/lib/auth/business-context"
 import {
   ReportsView,
@@ -12,12 +12,14 @@ export const instant = false
 
 export default async function ReportsPage() {
   await connection()
-  const { business } = await getActiveBusinessContext()
+  const { business, role, isPlatformAdmin } = await getActiveBusinessContext()
+
+  // RBAC: Only owner, manager, or platform admin (avoids redundant auth/DB round-trips)
+  if (!isPlatformAdmin && role !== "owner" && role !== "manager") {
+    redirect("/dashboard")
+  }
 
   const supabase = await createClient()
-
-  // RBAC: Only owner or manager
-  await requireOwnerOrManager(business.id)
 
   // Default: Last 30 days
   const now = new Date()

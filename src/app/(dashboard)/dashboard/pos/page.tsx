@@ -12,33 +12,40 @@ export default async function PosPage() {
 
   const supabase = await createClient()
 
-  // Fetch categories
-  const { data: rawCategories } = await supabase
-    .from("categories")
-    .select("id, name")
-    .eq("business_id", business.id)
-    .order("name", { ascending: true })
-
-  // Fetch active products
-  const { data: rawProducts } = await supabase
-    .from("products")
-    .select("id, name, barcode, sale_price, cost_price, stock, category_id")
-    .eq("business_id", business.id)
-    .eq("is_active", true)
-    .order("name", { ascending: true })
-
-  // Fetch active customers for credit / fiado sales
-  let dbCustomers: CustomerPosItem[] = []
-  try {
-    const { data: rawCustomers } = await supabase
-      .from("customers")
-      .select("id, name, phone, dni_cuil, current_debt, credit_limit")
+  // Fetch categories, active products, and active customers in parallel
+  const [
+    { data: rawCategories },
+    { data: rawProducts },
+    rawCustomers,
+  ] = await Promise.all([
+    supabase
+      .from("categories")
+      .select("id, name")
+      .eq("business_id", business.id)
+      .order("name", { ascending: true }),
+    supabase
+      .from("products")
+      .select("id, name, barcode, sale_price, cost_price, stock, category_id")
       .eq("business_id", business.id)
       .eq("is_active", true)
-      .order("name", { ascending: true })
+      .order("name", { ascending: true }),
+    (async () => {
+      try {
+        const { data } = await supabase
+          .from("customers")
+          .select("id, name, phone, dni_cuil, current_debt, credit_limit")
+          .eq("business_id", business.id)
+          .eq("is_active", true)
+          .order("name", { ascending: true })
+        return data
+      } catch {
+        return null
+      }
+    })(),
+  ])
 
-    if (rawCustomers) {
-      dbCustomers = rawCustomers.map((c) => ({
+  const dbCustomers: CustomerPosItem[] = rawCustomers
+    ? rawCustomers.map((c) => ({
         id: c.id,
         name: c.name,
         phone: c.phone || "",
@@ -46,10 +53,7 @@ export default async function PosPage() {
         current_debt: Number(c.current_debt || 0),
         credit_limit: Number(c.credit_limit || 0),
       }))
-    }
-  } catch {
-    dbCustomers = []
-  }
+    : []
 
   // Fallback to user metadata
   const metaCustomers =

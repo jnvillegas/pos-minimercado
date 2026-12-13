@@ -3,6 +3,7 @@
 import React, { useActionState, useState } from "react"
 import Link from "next/link"
 import { signInAction } from "@/app/(auth)/actions"
+import { NextRedirectField } from "@/components/auth/next-redirect-field"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -30,6 +31,7 @@ export default function LoginPage() {
       </div>
 
       <form action={formAction} onKeyDown={handleFormEnterNavigation} className="space-y-4">
+        <NextRedirectField />
         {state?.error && (
           <div className="p-3 text-xs font-medium rounded-xl bg-red-50 border border-red-200 text-red-700">
             {state.error}

@@ -59,6 +59,15 @@ async function getRequestOrigin(): Promise<string> {
   return "http://localhost:3000"
 }
 
+function getSafeRelativeNext(rawNext: FormDataEntryValue | null): string | null {
+  if (typeof rawNext !== "string") return null
+  const trimmed = rawNext.trim()
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\")) {
+    return null
+  }
+  return trimmed
+}
+
 export async function signInAction(formData: FormData) {
   const rawData = {
     email: formData.get("email"),
@@ -95,6 +104,11 @@ export async function signInAction(formData: FormData) {
     .eq("user_id", data.user.id)
 
   revalidatePath("/", "layout")
+
+  const safeNext = getSafeRelativeNext(formData.get("next"))
+  if (safeNext) {
+    redirect(safeNext)
+  }
 
   if (!count || count === 0) {
     redirect("/onboarding")
@@ -152,7 +166,8 @@ export async function signUpAction(formData: FormData) {
   revalidatePath("/", "layout")
 
   if (activeSession) {
-    redirect("/onboarding")
+    const safeNext = getSafeRelativeNext(formData.get("next"))
+    redirect(safeNext || "/onboarding")
   }
 
   return {

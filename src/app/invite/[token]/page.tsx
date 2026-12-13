@@ -127,13 +127,13 @@ export default async function InvitePage({
             </p>
             <div className="grid grid-cols-2 gap-2">
               <Link
-                href={`/login`}
+                href={`/login?next=${encodeURIComponent(`/invite/${token}`)}`}
                 className="py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-semibold text-xs flex items-center justify-center transition-colors"
               >
                 Iniciar Sesión
               </Link>
               <Link
-                href={`/register`}
+                href={`/register?next=${encodeURIComponent(`/invite/${token}`)}`}
                 className="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center justify-center transition-colors"
               >
                 Crear Cuenta

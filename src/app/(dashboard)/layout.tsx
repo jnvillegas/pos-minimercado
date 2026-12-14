@@ -2,6 +2,7 @@ import React from "react"
 import { connection } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
+import { PwaInstallPrompt } from "@/components/pwa/pwa-install-prompt"
 import { getActiveBusinessContext } from "@/lib/auth/business-context"
 
 export const instant = false
@@ -36,6 +37,7 @@ export default async function DashboardLayout({
       isSupportMode={isSupportMode}
     >
       {children}
+      <PwaInstallPrompt />
     </DashboardShell>
   )
 }

@@ -9,6 +9,9 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 const DISMISS_STORAGE_KEY = "punto_express_pwa_dismissed_until"
+const VISIT_COUNT_KEY = "punto_express_pwa_visit_count"
+const SESSION_COUNTED_KEY = "punto_express_pwa_session_counted"
+const MIN_VISITS_BEFORE_PROMPT = 2
 const DISMISS_DURATION_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
 
 export function PwaInstallPrompt() {
@@ -27,12 +30,23 @@ export function PwaInstallPrompt() {
 
     if (isStandalone) return
 
-    // Respect user dismissal cooldown
+    // Track distinct authenticated dashboard sessions and require returning usage
+    let visitCount = 0
     try {
+      visitCount = Number(localStorage.getItem(VISIT_COUNT_KEY) || "0")
+      if (!sessionStorage.getItem(SESSION_COUNTED_KEY)) {
+        visitCount += 1
+        localStorage.setItem(VISIT_COUNT_KEY, String(visitCount))
+        sessionStorage.setItem(SESSION_COUNTED_KEY, "1")
+      }
+
+      if (visitCount < MIN_VISITS_BEFORE_PROMPT) return
+
+      // Respect user dismissal cooldown
       const dismissedUntil = Number(localStorage.getItem(DISMISS_STORAGE_KEY) || "0")
       if (dismissedUntil > Date.now()) return
     } catch {
-      // Ignore storage errors in restricted contexts
+      return
     }
 
     const handleBeforeInstallPrompt = (e: Event) => {

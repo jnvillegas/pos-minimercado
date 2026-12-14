@@ -417,7 +417,7 @@ export function CashRegisterView({
             <AlertCircle className="w-5 h-5 flex-shrink-0" />
             <span>{errorMsg}</span>
           </div>
-          <button onClick={() => setErrorMsg(null)} className="hover:text-[#1F1F1F]">
+          <button onClick={() => setErrorMsg(null)} className="hover:text-[#1E293B]">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -428,7 +428,7 @@ export function CashRegisterView({
             <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
             <span>{successMsg}</span>
           </div>
-          <button onClick={() => setSuccessMsg(null)} className="hover:text-[#1F1F1F]">
+          <button onClick={() => setSuccessMsg(null)} className="hover:text-[#1E293B]">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -441,14 +441,14 @@ export function CashRegisterView({
           {/* Header Banner */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-neutral-200">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-500">
+              <div className="w-12 h-12 rounded-2xl bg-[#2E8B57]/15 border border-[#2E8B57]/30 flex items-center justify-center text-[#2E8B57]">
                 <Unlock className="w-6 h-6" />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <h2 className="text-xl font-bold text-[#1F1F1F]">Tu Caja Activa</h2>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#FE9820]/15 border border-[#FE9820]/30 text-[#D97706] text-xs font-bold">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#2E8B57] animate-pulse" />
+                  <h2 className="text-xl font-bold text-[#1E293B]">Tu Caja Activa</h2>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#1663A8]/10 border border-[#1663A8]/25 text-[#0C3359] text-xs font-bold">
                     <Monitor className="w-3.5 h-3.5" />
                     <span>{myOpenShiftEntry.shift.register_name}</span>
                   </span>
@@ -480,7 +480,7 @@ export function CashRegisterView({
                   <span>Fondo Inicial</span>
                   <Banknote className="w-4 h-4 text-neutral-500" />
                 </div>
-                <p className="text-xl font-bold font-mono text-[#1F1F1F]">
+                <p className="text-xl font-bold font-mono text-[#1E293B]">
                   {formatMoney(myOpenShiftEntry.shift.initial_cash)}
                 </p>
                 <p className="text-[11px] text-neutral-500 mt-1">Efectivo de apertura</p>
@@ -492,7 +492,7 @@ export function CashRegisterView({
                   <span>Operaciones Registradas</span>
                   <Receipt className="w-4 h-4 text-neutral-500" />
                 </div>
-                <p className="text-xl font-bold font-mono text-[#1F1F1F]">
+                <p className="text-xl font-bold font-mono text-[#1E293B]">
                   {myOpenShiftEntry.metrics?.sales_count ?? 0} ventas
                 </p>
                 <p className="text-[11px] text-neutral-500 mt-1">Tickets emitidos en el turno</p>
@@ -520,7 +520,7 @@ export function CashRegisterView({
                   <span>Fondo Inicial</span>
                   <Banknote className="w-4 h-4 text-neutral-500" />
                 </div>
-                <p className="text-xl font-bold font-mono text-[#1F1F1F]">
+                <p className="text-xl font-bold font-mono text-[#1E293B]">
                   {formatMoney(myOpenShiftEntry.shift.initial_cash)}
                 </p>
                 <p className="text-[11px] text-neutral-500 mt-1">Efectivo de apertura</p>
@@ -551,10 +551,10 @@ export function CashRegisterView({
               </div>
 
               {/* Metric 4: Expected Cash in Drawer */}
-              <div className="p-4 rounded-xl bg-[#FE9820]/10 border border-[#FE9820]/30">
+              <div className="p-4 rounded-xl bg-[#1663A8]/10 border border-[#1663A8]/30">
                 <div className="flex items-center justify-between text-[#D97706] text-xs mb-1">
                   <span className="font-semibold uppercase tracking-wider">Efectivo Esperado</span>
-                  <DollarSign className="w-4 h-4 text-[#FE9820]" />
+                  <DollarSign className="w-4 h-4 text-[#1663A8]" />
                 </div>
                 <p className="text-2xl font-black font-mono text-[#D97706]">
                   {formatMoney(
@@ -572,7 +572,7 @@ export function CashRegisterView({
               <Receipt className="w-4 h-4 text-neutral-500" />
               <span>
                 Total de operaciones registradas:{" "}
-                <strong className="text-[#1F1F1F]">
+                <strong className="text-[#1E293B]">
                   {myOpenShiftEntry.metrics?.sales_count ?? 0} ventas
                 </strong>
               </span>
@@ -585,7 +585,7 @@ export function CashRegisterView({
             ) : (
               <span>
                 Volumen total facturado:{" "}
-                <strong className="text-[#1F1F1F] font-mono">
+                <strong className="text-[#1E293B] font-mono">
                   {formatMoney(myOpenShiftEntry.metrics?.total_sales ?? 0)}
                 </strong>
               </span>
@@ -596,11 +596,11 @@ export function CashRegisterView({
         /* State A: USER DOES NOT HAVE AN OPEN SHIFT */
         <div className="rounded-2xl bg-white border border-neutral-200 p-6 sm:p-8 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-4 text-center sm:text-left flex-col sm:flex-row">
-            <div className="w-14 h-14 rounded-2xl bg-[#FE9820]/15 border border-[#FE9820]/30 flex items-center justify-center text-[#FE9820] flex-shrink-0 shadow-sm">
+            <div className="w-14 h-14 rounded-2xl bg-[#1663A8]/15 border border-[#1663A8]/30 flex items-center justify-center text-[#1663A8] flex-shrink-0 shadow-sm">
               <Lock className="w-7 h-7" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-[#1F1F1F]">No tenés una caja abierta</h2>
+              <h2 className="text-xl font-bold text-[#1E293B]">No tenés una caja abierta</h2>
               <p className="text-sm text-neutral-500 max-w-lg mt-1">
                 Abrí tu propia terminal eligiendo la caja y el fondo inicial en efectivo para
                 registrar tus ventas y arqueos de forma independiente.
@@ -611,7 +611,7 @@ export function CashRegisterView({
           <button
             type="button"
             onClick={handleLaunchOpenModal}
-            className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-neutral-950 font-bold text-sm shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition-all flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
+            className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-neutral-950 font-bold text-sm shadow-lg shadow-[#1663A8]/20 flex items-center justify-center gap-2 transition-all flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
           >
             <Unlock className="w-4 h-4" />
             <span>Abrir Mi Caja</span>
@@ -624,11 +624,11 @@ export function CashRegisterView({
         <div className="rounded-2xl bg-white border border-neutral-200 p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-neutral-200">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#FE9820]/15 border border-[#FE9820]/30 flex items-center justify-center text-[#FE9820]">
+              <div className="w-9 h-9 rounded-xl bg-[#1663A8]/15 border border-[#1663A8]/30 flex items-center justify-center text-[#1663A8]">
                 <Monitor className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-[#1F1F1F] text-base">
+                <h3 className="font-bold text-[#1E293B] text-base">
                   Otras Cajas Abiertas en Simultáneo
                 </h3>
                 <p className="text-xs text-neutral-500">
@@ -651,7 +651,7 @@ export function CashRegisterView({
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FE9820]/15 border border-[#FE9820]/30 text-[#D97706] text-xs font-bold">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#1663A8]/10 border border-[#1663A8]/25 text-[#0C3359] text-xs font-bold">
                         <Monitor className="w-3 h-3" />
                         {entry.shift.register_name}
                       </span>
@@ -709,8 +709,8 @@ export function CashRegisterView({
       <div className="rounded-2xl bg-white border border-neutral-200 overflow-hidden shadow-sm">
         <div className="p-4 border-b border-neutral-200 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Landmark className="w-5 h-5 text-[#FE9820]" />
-            <h3 className="font-bold text-[#1F1F1F] text-base">Historial de Turnos y Arqueos</h3>
+            <Landmark className="w-5 h-5 text-[#1663A8]" />
+            <h3 className="font-bold text-[#1E293B] text-base">Historial de Turnos y Arqueos</h3>
           </div>
           <span className="text-xs text-neutral-500">
             {historyShifts.length} turnos cerrados
@@ -751,15 +751,15 @@ export function CashRegisterView({
                     <tr key={shift.id} className="hover:bg-neutral-100/40 transition-colors">
                       {/* Register Badge */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neutral-100 border border-neutral-200 text-xs font-semibold text-[#1F1F1F]">
-                          <Monitor className="w-3.5 h-3.5 text-[#FE9820]" />
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neutral-100 border border-neutral-200 text-xs font-semibold text-[#1E293B]">
+                          <Monitor className="w-3.5 h-3.5 text-[#1663A8]" />
                           {shift.register_name}
                         </span>
                       </td>
 
                       {/* Dates */}
                       <td className="py-3.5 px-4">
-                        <p className="font-semibold text-[#1F1F1F]">
+                        <p className="font-semibold text-[#1E293B]">
                           {formatDate(shift.opened_at)}
                         </p>
                         {shift.closed_at ? (
@@ -788,7 +788,7 @@ export function CashRegisterView({
                       </td>
 
                       {/* Actual Counted */}
-                      <td className="py-3.5 px-4 text-right font-mono font-bold text-[#1F1F1F]">
+                      <td className="py-3.5 px-4 text-right font-mono font-bold text-[#1E293B]">
                         {shift.actual_cash !== null ? formatMoney(shift.actual_cash) : "-"}
                       </td>
 
@@ -839,11 +839,11 @@ export function CashRegisterView({
           <div className="w-full max-w-md rounded-2xl bg-white border border-neutral-200 shadow-2xl p-6 space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-200">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#FE9820]/15 border border-[#FE9820]/30 flex items-center justify-center text-[#FE9820]">
+                <div className="w-9 h-9 rounded-xl bg-[#1663A8]/15 border border-[#1663A8]/30 flex items-center justify-center text-[#1663A8]">
                   <Unlock className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-[#1F1F1F] text-base">Abrir Mi Caja</h3>
+                  <h3 className="font-bold text-[#1E293B] text-base">Abrir Mi Caja</h3>
                   <p className="text-xs text-neutral-500">
                     Seleccioná la terminal e ingresá el efectivo de apertura
                   </p>
@@ -852,7 +852,7 @@ export function CashRegisterView({
               <button
                 type="button"
                 onClick={() => setIsOpenModalOpen(false)}
-                className="text-neutral-400 hover:text-[#1F1F1F]"
+                className="text-neutral-400 hover:text-[#1E293B]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -881,10 +881,10 @@ export function CashRegisterView({
                         onClick={() => setRegisterNameInput(preset)}
                         className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all flex items-center gap-1.5 ${
                           isSelected
-                            ? "bg-[#FE9820] border-[#FE9820] text-neutral-950 shadow-sm"
+                            ? "bg-[#1663A8] border-[#1663A8] text-white shadow-sm"
                             : isInUse
                             ? "bg-neutral-100 border-neutral-200 text-neutral-400 hover:border-neutral-300"
-                            : "bg-neutral-50 border-neutral-200 text-neutral-700 hover:border-[#FE9820]/60"
+                            : "bg-neutral-50 border-neutral-200 text-neutral-700 hover:border-[#1663A8]/60"
                         }`}
                       >
                         <Monitor className="w-3.5 h-3.5" />
@@ -910,7 +910,7 @@ export function CashRegisterView({
                   value={registerNameInput}
                   onChange={(e) => setRegisterNameInput(e.target.value)}
                   placeholder="Ej: Caja 1, Mostrador, Barra..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-50 border border-neutral-200 text-sm font-semibold text-[#1F1F1F] placeholder-neutral-400 focus:outline-none focus:border-[#FE9820]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-50 border border-neutral-200 text-sm font-semibold text-[#1E293B] placeholder-neutral-400 focus:outline-none focus:border-[#1663A8]"
                 />
               </div>
 
@@ -929,7 +929,7 @@ export function CashRegisterView({
                     value={initialCashInput}
                     onChange={(e) => setInitialCashInput(e.target.value)}
                     placeholder="0.00"
-                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-neutral-50 border border-neutral-200 text-lg font-mono font-bold text-[#1F1F1F] placeholder-neutral-500 focus:outline-none focus:border-[#FE9820]"
+                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-neutral-50 border border-neutral-200 text-lg font-mono font-bold text-[#1E293B] placeholder-neutral-500 focus:outline-none focus:border-[#1663A8]"
                   />
                 </div>
               </div>
@@ -953,14 +953,14 @@ export function CashRegisterView({
                 <button
                   type="button"
                   onClick={() => setIsOpenModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-neutral-200 text-neutral-500 hover:text-[#1F1F1F] text-xs font-semibold"
+                  className="px-4 py-2 rounded-xl border border-neutral-200 text-neutral-500 hover:text-[#1E293B] text-xs font-semibold"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-neutral-950 font-bold text-xs shadow-md shadow-amber-500/20 disabled:opacity-50 flex items-center gap-1.5 transition-all"
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-neutral-950 font-bold text-xs shadow-md shadow-[#1663A8]/20 disabled:opacity-50 flex items-center gap-1.5 transition-all"
                 >
                   {isPending ? (
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -986,10 +986,10 @@ export function CashRegisterView({
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-bold text-[#1F1F1F] text-base">
+                    <h3 className="font-bold text-[#1E293B] text-base">
                       Arqueo y Cierre de Caja
                     </h3>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FE9820]/15 border border-[#FE9820]/30 text-[#D97706] text-[11px] font-bold">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#1663A8]/10 border border-[#1663A8]/25 text-[#0C3359] text-[11px] font-bold">
                       <Monitor className="w-3 h-3" />
                       {closingShiftEntry.shift.register_name}
                     </span>
@@ -1008,7 +1008,7 @@ export function CashRegisterView({
               <button
                 type="button"
                 onClick={() => setClosingShiftEntry(null)}
-                className="text-neutral-400 hover:text-[#1F1F1F]"
+                className="text-neutral-400 hover:text-[#1E293B]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1019,7 +1019,7 @@ export function CashRegisterView({
               <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between">
                 <div>
                   <p className="text-xs text-neutral-400">Efectivo Teórico Esperado</p>
-                  <p className="text-2xl font-black font-mono text-[#FE9820] mt-0.5">
+                  <p className="text-2xl font-black font-mono text-[#1663A8] mt-0.5">
                     {formatMoney(
                       closingShiftEntry.metrics?.expected_cash ??
                         closingShiftEntry.shift.initial_cash
@@ -1041,8 +1041,8 @@ export function CashRegisterView({
                   onClick={() => setCountMode("bills")}
                   className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
                     countMode === "bills"
-                      ? "bg-white text-[#1F1F1F] shadow-sm border border-neutral-200/80"
-                      : "text-neutral-500 hover:text-[#1F1F1F]"
+                      ? "bg-white text-[#1E293B] shadow-sm border border-neutral-200/80"
+                      : "text-neutral-500 hover:text-[#1E293B]"
                   }`}
                 >
                   <Calculator className="w-3.5 h-3.5" />
@@ -1053,8 +1053,8 @@ export function CashRegisterView({
                   onClick={() => setCountMode("direct")}
                   className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
                     countMode === "direct"
-                      ? "bg-white text-[#1F1F1F] shadow-sm border border-neutral-200/80"
-                      : "text-neutral-500 hover:text-[#1F1F1F]"
+                      ? "bg-white text-[#1E293B] shadow-sm border border-neutral-200/80"
+                      : "text-neutral-500 hover:text-[#1E293B]"
                   }`}
                 >
                   <Hash className="w-3.5 h-3.5" />
@@ -1087,7 +1087,7 @@ export function CashRegisterView({
                     <span className="text-xs font-semibold text-neutral-600">
                       Efectivo declarado:
                     </span>
-                    <span className="text-lg font-black font-mono text-[#1F1F1F]">
+                    <span className="text-lg font-black font-mono text-[#1E293B]">
                       {formatMoney(resolvedActualCash)}
                     </span>
                   </div>
@@ -1103,10 +1103,10 @@ export function CashRegisterView({
                       value={notesInput}
                       onChange={(e) => setNotesInput(e.target.value)}
                       placeholder="Dejá una observación para el encargado explicando lo ocurrido..."
-                      className={`w-full px-3 py-2 rounded-xl bg-neutral-50 border text-xs text-[#1F1F1F] placeholder-neutral-500 focus:outline-none ${
+                      className={`w-full px-3 py-2 rounded-xl bg-neutral-50 border text-xs text-[#1E293B] placeholder-neutral-500 focus:outline-none ${
                         notesInput.trim().length < 4
                           ? "border-amber-500/60 focus:border-amber-600"
-                          : "border-neutral-200 focus:border-[#FE9820]"
+                          : "border-neutral-200 focus:border-[#1663A8]"
                       }`}
                     />
                     {notesInput.trim().length < 4 && (
@@ -1130,7 +1130,7 @@ export function CashRegisterView({
                     <button
                       type="submit"
                       disabled={isPending}
-                      className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-neutral-950 font-bold text-xs shadow-md shadow-amber-500/20 disabled:opacity-50 flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
+                      className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-neutral-950 font-bold text-xs shadow-md shadow-[#1663A8]/20 disabled:opacity-50 flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
                     >
                       {isPending ? (
                         <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -1168,7 +1168,7 @@ export function CashRegisterView({
                           value={countedCashInput}
                           onChange={(e) => setCountedCashInput(e.target.value)}
                           placeholder="0.00"
-                          className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-neutral-50 border border-neutral-200 text-lg font-mono font-bold text-[#1F1F1F] focus:outline-none focus:border-[#FE9820]"
+                          className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-neutral-50 border border-neutral-200 text-lg font-mono font-bold text-[#1E293B] focus:outline-none focus:border-[#1663A8]"
                         />
                       </div>
                     </div>
@@ -1231,10 +1231,10 @@ export function CashRegisterView({
                                 ? "Explicá el motivo del faltante o sobrante (obligatorio)..."
                                 : "Observaciones del turno..."
                             }
-                            className={`w-full px-3 py-2 rounded-xl bg-neutral-50 border text-xs text-[#1F1F1F] placeholder-neutral-500 focus:outline-none ${
+                            className={`w-full px-3 py-2 rounded-xl bg-neutral-50 border text-xs text-[#1E293B] placeholder-neutral-500 focus:outline-none ${
                               hasDiff && notesInput.trim().length < 4
                                 ? "border-red-500/50 focus:border-red-500"
-                                : "border-neutral-200 focus:border-[#FE9820]"
+                                : "border-neutral-200 focus:border-[#1663A8]"
                             }`}
                           />
                           {hasDiff && notesInput.trim().length < 4 && (
@@ -1252,7 +1252,7 @@ export function CashRegisterView({
                     <button
                       type="button"
                       onClick={() => setClosingShiftEntry(null)}
-                      className="px-4 py-2 rounded-xl border border-neutral-200 text-neutral-500 hover:text-[#1F1F1F] text-xs"
+                      className="px-4 py-2 rounded-xl border border-neutral-200 text-neutral-500 hover:text-[#1E293B] text-xs"
                     >
                       Cancelar
                     </button>

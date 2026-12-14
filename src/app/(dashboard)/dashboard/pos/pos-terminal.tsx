@@ -557,7 +557,7 @@ export function PosTerminal({
                 value={barcodeInput}
                 onChange={(e) => setBarcodeInput(e.target.value)}
                 placeholder="Escanear código o usar multiplicador (ej: 3*código + Enter)..."
-                className={`w-full pl-11 pr-28 py-3 bg-white border-2 border-neutral-200 ${theme.primaryRing} rounded-xl text-[#1F1F1F] placeholder:text-[#9E9E9E] text-sm outline-none transition-all shadow-inner`}
+                className={`w-full pl-11 pr-28 py-3 bg-white border-2 border-neutral-200 ${theme.primaryRing} rounded-xl text-[#1E293B] placeholder:text-[#64748B] text-sm outline-none transition-all shadow-inner`}
               />
               <div className="absolute inset-y-0 right-1.5 flex items-center gap-1">
                 <span
@@ -619,7 +619,7 @@ export function PosTerminal({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar por nombre o código de barras..."
-              className={`w-full pl-9 pr-3 py-2 bg-white border border-neutral-200 ${theme.primaryRing} rounded-xl text-sm text-[#1F1F1F] placeholder:text-[#9E9E9E] outline-none`}
+              className={`w-full pl-9 pr-3 py-2 bg-white border border-neutral-200 ${theme.primaryRing} rounded-xl text-sm text-[#1E293B] placeholder:text-[#64748B] outline-none`}
             />
           </div>
 
@@ -631,7 +631,7 @@ export function PosTerminal({
               className={`text-xs px-3 py-2 rounded-xl border whitespace-nowrap transition-all cursor-pointer ${
                 selectedCategory === "all"
                   ? `${theme.primaryBg} text-white font-bold ${theme.primaryBorder}`
-                  : "bg-white text-neutral-600 border-neutral-200 hover:border-neutral-300 hover:text-[#1F1F1F]"
+                  : "bg-white text-neutral-600 border-neutral-200 hover:border-neutral-300 hover:text-[#1E293B]"
               }`}
             >
               Todos ({products.length})
@@ -644,7 +644,7 @@ export function PosTerminal({
                 className={`text-xs px-3 py-2 rounded-xl border whitespace-nowrap transition-all cursor-pointer ${
                   selectedCategory === cat.id
                     ? `${theme.primaryBg} text-white font-bold ${theme.primaryBorder}`
-                    : "bg-white text-neutral-600 border-neutral-200 hover:border-neutral-300 hover:text-[#1F1F1F]"
+                    : "bg-white text-neutral-600 border-neutral-200 hover:border-neutral-300 hover:text-[#1E293B]"
                 }`}
               >
                 {cat.name}
@@ -694,7 +694,7 @@ export function PosTerminal({
                           {isWeighted ? " kg" : ""}
                         </span>
                       </div>
-                      <h4 className={`text-sm font-semibold text-[#1F1F1F] group-hover:${theme.primaryText} line-clamp-2 transition-colors`}>
+                      <h4 className={`text-sm font-semibold text-[#1E293B] group-hover:${theme.primaryText} line-clamp-2 transition-colors`}>
                         {p.name}
                       </h4>
                     </div>
@@ -733,7 +733,7 @@ export function PosTerminal({
         <div className="p-4 border-b border-neutral-200 flex items-center justify-between bg-neutral-50/80">
           <div className="flex items-center gap-2">
             <ShoppingBag className={`w-5 h-5 ${theme.primaryText}`} />
-            <h3 className="font-bold text-[#1F1F1F] text-base">Carrito de Venta</h3>
+            <h3 className="font-bold text-[#1E293B] text-base">Carrito de Venta</h3>
             <span className="text-xs font-mono bg-neutral-100 text-neutral-600 px-2 py-0.5 rounded-full">
               {cart.reduce((acc, i) => acc + (i.sale_unit === "kg" ? 1 : i.quantity), 0)} ítems
             </span>
@@ -770,7 +770,7 @@ export function PosTerminal({
                   className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between gap-3 text-sm"
                 >
                   <div className="min-w-0 flex-1">
-                    <h5 className="font-medium text-[#1F1F1F] truncate text-xs" title={item.product_name}>
+                    <h5 className="font-medium text-[#1E293B] truncate text-xs" title={item.product_name}>
                       {item.product_name}
                     </h5>
                     <div className="text-[11px] text-neutral-400 mt-0.5">
@@ -784,14 +784,14 @@ export function PosTerminal({
                       type="button"
                       onClick={() => updateQuantity(item.product_id, -stepDelta)}
                       title={isWeighted ? "Restar 100 g" : "Restar 1"}
-                      className="p-1 rounded text-neutral-500 hover:text-[#1F1F1F] hover:bg-neutral-100"
+                      className="p-1 rounded text-neutral-500 hover:text-[#1E293B] hover:bg-neutral-100"
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
                     <span
                       className={`${
                         isWeighted ? "min-w-[4.25rem] px-1" : "w-6"
-                      } text-center font-bold text-xs text-[#1F1F1F] whitespace-nowrap`}
+                      } text-center font-bold text-xs text-[#1E293B] whitespace-nowrap`}
                     >
                       {isWeighted ? formatWeightedQuantity(item.quantity) : item.quantity}
                     </span>
@@ -799,7 +799,7 @@ export function PosTerminal({
                       type="button"
                       onClick={() => updateQuantity(item.product_id, stepDelta)}
                       title={isWeighted ? "Sumar 100 g" : "Sumar 1"}
-                      className="p-1 rounded text-neutral-500 hover:text-[#1F1F1F] hover:bg-neutral-100"
+                      className="p-1 rounded text-neutral-500 hover:text-[#1E293B] hover:bg-neutral-100"
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>
@@ -807,7 +807,7 @@ export function PosTerminal({
 
                   {/* Line Total & Delete */}
                   <div className="text-right shrink-0">
-                    <div className="font-bold text-[#1F1F1F] text-xs">
+                    <div className="font-bold text-[#1E293B] text-xs">
                       ${lineTotal.toLocaleString("es-AR")}
                     </div>
                     <button
@@ -887,9 +887,9 @@ export function PosTerminal({
       {/* MODAL 1: Discount Dialog */}
       {showDiscountModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="w-full max-w-sm bg-white border border-neutral-200 rounded-3xl p-6 shadow-2xl text-[#1F1F1F] space-y-4">
+          <div className="w-full max-w-sm bg-white border border-neutral-200 rounded-3xl p-6 shadow-2xl text-[#1E293B] space-y-4">
             <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
-              <h4 className="font-bold text-[#1F1F1F] text-base">Descuento Global</h4>
+              <h4 className="font-bold text-[#1E293B] text-base">Descuento Global</h4>
               <button
                 type="button"
                 onClick={() => setShowDiscountModal(false)}
@@ -905,7 +905,7 @@ export function PosTerminal({
                 onClick={() => setDiscountType("percentage")}
                 className={`py-2.5 rounded-xl font-bold text-xs border transition-all ${
                   discountType === "percentage"
-                    ? "bg-[#FE9820]/15 text-[#1F1F1F] border-[#FE9820] ring-1 ring-[#FE9820]"
+                    ? "bg-[#1663A8]/15 text-[#1E293B] border-[#1663A8] ring-1 ring-[#1663A8]"
                     : "bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-50"
                 }`}
               >
@@ -916,7 +916,7 @@ export function PosTerminal({
                 onClick={() => setDiscountType("fixed")}
                 className={`py-2.5 rounded-xl font-bold text-xs border transition-all ${
                   discountType === "fixed"
-                    ? "bg-[#FE9820]/15 text-[#1F1F1F] border-[#FE9820] ring-1 ring-[#FE9820]"
+                    ? "bg-[#1663A8]/15 text-[#1E293B] border-[#1663A8] ring-1 ring-[#1663A8]"
                     : "bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-50"
                 }`}
               >
@@ -934,7 +934,7 @@ export function PosTerminal({
                 value={discountValue || ""}
                 onChange={(e) => setDiscountValue(Number(e.target.value))}
                 placeholder={discountType === "percentage" ? "Ej. 10%" : "Ej. 500"}
-                className="w-full p-3 bg-neutral-50 border border-neutral-200 focus:bg-white focus:border-[#FE9820] rounded-xl text-[#1F1F1F] font-bold text-lg outline-none transition-all"
+                className="w-full p-3 bg-neutral-50 border border-neutral-200 focus:bg-white focus:border-[#1663A8] rounded-xl text-[#1E293B] font-bold text-lg outline-none transition-all"
                 autoFocus
               />
             </div>
@@ -942,7 +942,7 @@ export function PosTerminal({
             <button
               type="button"
               onClick={() => setShowDiscountModal(false)}
-              className="w-full py-3 rounded-xl bg-[#FE9820] hover:bg-[#FE9820]/90 text-white font-bold text-sm shadow-xs transition-colors"
+              className="w-full py-3 rounded-xl bg-[#1663A8] hover:bg-[#12518A] text-white font-bold text-sm shadow-xs transition-colors"
             >
               Aplicar Descuento
             </button>
@@ -953,10 +953,10 @@ export function PosTerminal({
       {/* MODAL 2: Checkout & Payment Modal ("Cobrar") */}
       {checkoutOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="w-full max-w-lg bg-white border border-neutral-200 rounded-3xl p-6 sm:p-7 shadow-2xl text-[#1F1F1F] space-y-5 animate-fadeIn">
+          <div className="w-full max-w-lg bg-white border border-neutral-200 rounded-3xl p-6 sm:p-7 shadow-2xl text-[#1E293B] space-y-5 animate-fadeIn">
             <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
               <div>
-                <h3 className="font-extrabold text-[#1F1F1F] text-xl">Confirmar Cobro</h3>
+                <h3 className="font-extrabold text-[#1E293B] text-xl">Confirmar Cobro</h3>
                 <p className="text-xs text-neutral-400">Seleccioná el método de pago</p>
               </div>
               <button
@@ -1006,7 +1006,7 @@ export function PosTerminal({
                       isSelected
                         ? m.isCredit
                           ? "bg-purple-50 border-purple-500 text-purple-900 ring-1 ring-purple-500 shadow-xs"
-                          : `${theme.badgeBg} ${theme.primaryBorder} text-[#1F1F1F] ring-1 ${theme.primaryRing} shadow-xs`
+                          : `${theme.badgeBg} ${theme.primaryBorder} text-[#1E293B] ring-1 ${theme.primaryRing} shadow-xs`
                         : "bg-white border-neutral-200 text-neutral-600 hover:bg-neutral-50 hover:border-neutral-300"
                     } ${m.isCredit ? "col-span-2 sm:col-span-1" : ""}`}
                   >
@@ -1055,7 +1055,7 @@ export function PosTerminal({
                         value={customerSearchQuery}
                         onChange={(e) => setCustomerSearchQuery(e.target.value)}
                         placeholder="Buscar por nombre, teléfono o DNI..."
-                        className="w-full pl-8 pr-3 py-2 bg-white border border-purple-200 rounded-xl text-xs text-[#1F1F1F] placeholder:text-neutral-400 outline-none focus:border-purple-500 shadow-2xs"
+                        className="w-full pl-8 pr-3 py-2 bg-white border border-purple-200 rounded-xl text-xs text-[#1E293B] placeholder:text-neutral-400 outline-none focus:border-purple-500 shadow-2xs"
                       />
                     </div>
 
@@ -1212,7 +1212,7 @@ export function PosTerminal({
                   value={amountTendered || ""}
                   onChange={(e) => setAmountTendered(Number(e.target.value))}
                   placeholder="Ingrese el monto recibido"
-                  className={`w-full p-3 rounded-xl bg-white border border-neutral-200 ${theme.primaryRing} font-black text-2xl text-[#1F1F1F] outline-none shadow-inner transition-colors`}
+                  className={`w-full p-3 rounded-xl bg-white border border-neutral-200 ${theme.primaryRing} font-black text-2xl text-[#1E293B] outline-none shadow-inner transition-colors`}
                 />
 
                 {/* Quick Bill Chips */}
@@ -1328,7 +1328,7 @@ export function PosTerminal({
       {/* MODAL 3: Post-Sale Receipt & Ticket Modal */}
       {completedSale && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="w-full max-w-sm bg-white border border-neutral-200 rounded-3xl p-6 shadow-2xl text-[#1F1F1F] space-y-5 text-center animate-fadeIn">
+          <div className="w-full max-w-sm bg-white border border-neutral-200 rounded-3xl p-6 shadow-2xl text-[#1E293B] space-y-5 text-center animate-fadeIn">
             {/* Printable Ticket Area */}
             <div id="thermal-receipt" className="space-y-4">
               <div className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 mx-auto flex items-center justify-center shadow-xs">
@@ -1336,7 +1336,7 @@ export function PosTerminal({
               </div>
 
               <div>
-                <h3 className="font-extrabold text-[#1F1F1F] text-xl">¡Venta Exitosa!</h3>
+                <h3 className="font-extrabold text-[#1E293B] text-xl">¡Venta Exitosa!</h3>
                 <p className="text-xs text-neutral-400 mt-0.5">
                   {businessName} • {completedSale.timestamp}
                 </p>
@@ -1424,7 +1424,7 @@ export function PosTerminal({
                     </span>
                   </div>
                 ))}
-                <div className="pt-2 border-t border-neutral-200 flex justify-between font-bold text-[#1F1F1F] text-sm">
+                <div className="pt-2 border-t border-neutral-200 flex justify-between font-bold text-[#1E293B] text-sm">
                   <span>TOTAL:</span>
                   <span className={theme.primaryText}>
                     ${completedSale.total.toLocaleString("es-AR")}
@@ -1484,7 +1484,7 @@ export function PosTerminal({
         >
           <form
             onSubmit={handleWeightModalSubmit}
-            className="w-full max-w-md bg-white border border-neutral-200 rounded-3xl p-6 shadow-2xl text-[#1F1F1F] space-y-4 animate-fadeIn"
+            className="w-full max-w-md bg-white border border-neutral-200 rounded-3xl p-6 shadow-2xl text-[#1E293B] space-y-4 animate-fadeIn"
           >
             <div className="flex items-start justify-between border-b border-neutral-100 pb-3 gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -1492,7 +1492,7 @@ export function PosTerminal({
                   <Scale className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h4 className="font-extrabold text-[#1F1F1F] text-base truncate">
+                  <h4 className="font-extrabold text-[#1E293B] text-base truncate">
                     {weightModalProduct.name}
                   </h4>
                   <p className="text-xs text-neutral-500 font-semibold">
@@ -1530,7 +1530,7 @@ export function PosTerminal({
                 }}
                 className={`py-2.5 px-3 rounded-xl font-bold text-xs border transition-all cursor-pointer ${
                   weightMode === "amount"
-                    ? `${theme.badgeBg} text-[#1F1F1F] ${theme.primaryBorder} ring-1 ${theme.primaryRing}`
+                    ? `${theme.badgeBg} text-[#1E293B] ${theme.primaryBorder} ring-1 ${theme.primaryRing}`
                     : "bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-50"
                 }`}
               >
@@ -1545,7 +1545,7 @@ export function PosTerminal({
                 }}
                 className={`py-2.5 px-3 rounded-xl font-bold text-xs border transition-all cursor-pointer ${
                   weightMode === "weight"
-                    ? `${theme.badgeBg} text-[#1F1F1F] ${theme.primaryBorder} ring-1 ${theme.primaryRing}`
+                    ? `${theme.badgeBg} text-[#1E293B] ${theme.primaryBorder} ring-1 ${theme.primaryRing}`
                     : "bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-50"
                 }`}
               >
@@ -1570,7 +1570,7 @@ export function PosTerminal({
                       setWeightModalError(null)
                     }}
                     placeholder="Ej. 1000"
-                    className="w-full p-3 bg-neutral-50 border border-neutral-200 focus:bg-white focus:border-[#FE9820] rounded-xl text-[#1F1F1F] font-black text-2xl font-mono outline-none transition-all"
+                    className="w-full p-3 bg-neutral-50 border border-neutral-200 focus:bg-white focus:border-[#1663A8] rounded-xl text-[#1E293B] font-black text-2xl font-mono outline-none transition-all"
                   />
                 </div>
 
@@ -1612,7 +1612,7 @@ export function PosTerminal({
                         className={`px-2.5 py-0.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
                           weightUnit === "g"
                             ? `${theme.primaryBg} text-white`
-                            : "text-neutral-600 hover:text-[#1F1F1F]"
+                            : "text-neutral-600 hover:text-[#1E293B]"
                         }`}
                       >
                         g
@@ -1626,7 +1626,7 @@ export function PosTerminal({
                         className={`px-2.5 py-0.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
                           weightUnit === "kg"
                             ? `${theme.primaryBg} text-white`
-                            : "text-neutral-600 hover:text-[#1F1F1F]"
+                            : "text-neutral-600 hover:text-[#1E293B]"
                         }`}
                       >
                         kg
@@ -1644,7 +1644,7 @@ export function PosTerminal({
                       setWeightModalError(null)
                     }}
                     placeholder={weightUnit === "g" ? "Ej. 250" : "Ej. 1.25"}
-                    className="w-full p-3 bg-neutral-50 border border-neutral-200 focus:bg-white focus:border-[#FE9820] rounded-xl text-[#1F1F1F] font-black text-2xl font-mono outline-none transition-all"
+                    className="w-full p-3 bg-neutral-50 border border-neutral-200 focus:bg-white focus:border-[#1663A8] rounded-xl text-[#1E293B] font-black text-2xl font-mono outline-none transition-all"
                   />
                 </div>
 
@@ -1685,7 +1685,7 @@ export function PosTerminal({
             <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 flex items-center justify-between">
               <div>
                 <p className="text-[11px] font-semibold text-neutral-500">Peso calculado</p>
-                <p className="text-base font-black text-[#1F1F1F] font-mono">
+                <p className="text-base font-black text-[#1E293B] font-mono">
                   {scaleComputedQtyKg > 0 ? formatWeightedQuantity(scaleComputedQtyKg) : "—"}
                 </p>
               </div>

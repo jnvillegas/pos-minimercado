@@ -21,7 +21,7 @@ const SLIDES: CarouselSlide[] = [
     quote:
       "Desde que usamos el sistema en nuestro almacén, cobramos el doble de rápido con el lector de códigos y llevamos la libreta de fiado sin perder un solo peso.",
     author: "Martín González — Almacén Don Martín",
-    accentDot: "bg-[#FE9820]",
+    accentDot: "bg-[#1663A8]",
   },
   {
     id: "clothing",
@@ -30,7 +30,7 @@ const SLIDES: CarouselSlide[] = [
     quote:
       "Necesitábamos algo ágil para nuestro showroom sin planillas eternas. En minutos cargamos las prendas y controlamos la caja diaria desde el celular.",
     author: "Lucía Fernández — Aura Indumentaria",
-    accentDot: "bg-[#10B981]",
+    accentDot: "bg-[#2E8B57]",
   },
   {
     id: "food",
@@ -39,7 +39,7 @@ const SLIDES: CarouselSlide[] = [
     quote:
       "Para nuestra rotisería fue un antes y un después. Tomamos el pedido en mostrador y marcamos con un clic qué está pendiente y qué ya salió.",
     author: "Diego Morales — La Esquina Rotisería",
-    accentDot: "bg-[#EF4444]",
+    accentDot: "bg-[#5AB4F5]",
   },
 ]
 
@@ -66,7 +66,7 @@ export function AuthCarouselShell({ children }: { children: React.ReactNode }) {
   const currentSlide = SLIDES[activeIndex]
 
   return (
-    <div className="relative min-h-screen w-full overflow-hidden bg-neutral-950 flex flex-col lg:flex-row text-[#1F1F1F]">
+    <div className="relative min-h-screen w-full overflow-hidden bg-[#0C3359] flex flex-col lg:flex-row text-[#1E293B]">
       {/* Background Carousel Images (full-bleed 100% viewport behind the floating card, desktop only) */}
       {isDesktop && (
         <div className="absolute inset-0 pointer-events-none hidden lg:block">
@@ -101,8 +101,8 @@ export function AuthCarouselShell({ children }: { children: React.ReactNode }) {
           <div className="my-auto py-2">{children}</div>
 
           {/* Footer */}
-          <div className="pt-4 text-center text-[11px] font-medium text-neutral-400">
-            © 2026 POS App — Gestión multi-rubro
+          <div className="pt-4 text-center text-[11px] font-medium text-[#64748B]">
+            © 2026 Punto Express — Gestión comercial
           </div>
         </div>
       </div>

@@ -75,7 +75,7 @@ function TopLoaderBar() {
       }}
     >
       <div
-        className="h-full bg-gradient-to-r from-[#FBDAA9] via-[#FE9820] to-[#FE9820] shadow-[0_0_12px_#FE9820,0_0_4px_#FE9820]"
+        className="h-full bg-gradient-to-r from-[#0C3359] via-[#1663A8] to-[#5AB4F5] shadow-[0_0_12px_#1663A8,0_0_4px_#5AB4F5]"
         style={{
           width: `${progress}%`,
           transition:

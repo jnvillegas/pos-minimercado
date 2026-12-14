@@ -31,11 +31,11 @@ export function OnboardingForm({ userEmail }: { userEmail: string }) {
   const activeOption = VERTICAL_OPTIONS.find((v) => v.id === selectedVertical) || VERTICAL_OPTIONS[0]
 
   return (
-    <Card className="border-neutral-800 bg-neutral-900/90 text-neutral-100 backdrop-blur shadow-2xl max-w-2xl mx-auto">
+    <Card className="border-slate-700/80 bg-[#0C3359]/95 text-slate-100 backdrop-blur shadow-2xl max-w-2xl mx-auto">
       <CardHeader className="space-y-1">
         <CardTitle className="text-2xl font-bold text-white">Configurá tu nuevo negocio</CardTitle>
-        <CardDescription className="text-neutral-400">
-          Asociado a tu cuenta <span className="text-amber-400 font-semibold">{userEmail}</span>. Elegí el rubro para adaptar el Punto de Venta a tu medida.
+        <CardDescription className="text-slate-300">
+          Asociado a tu cuenta <span className="text-[#5AB4F5] font-semibold">{userEmail}</span>. Elegí el rubro para adaptar Punto Express a tu medida.
         </CardDescription>
       </CardHeader>
 
@@ -49,8 +49,8 @@ export function OnboardingForm({ userEmail }: { userEmail: string }) {
 
           {/* Business Name */}
           <div className="space-y-2">
-            <Label htmlFor="name" className="text-neutral-200 font-medium">
-              Nombre del comercio / marca <span className="text-amber-400">*</span>
+            <Label htmlFor="name" className="text-slate-200 font-medium">
+              Nombre del comercio / marca <span className="text-[#5AB4F5]">*</span>
             </Label>
             <Input
               id="name"
@@ -58,7 +58,7 @@ export function OnboardingForm({ userEmail }: { userEmail: string }) {
               type="text"
               placeholder={VERTICAL_THEMES[selectedVertical].placeholders.storeName}
               required
-              className="border-neutral-700 bg-neutral-950 text-white placeholder:text-neutral-500 text-base h-11"
+              className="border-slate-700 bg-slate-950/70 text-white placeholder:text-slate-400 text-base h-11 focus:border-[#5AB4F5] focus:ring-[#5AB4F5]"
               autoFocus
             />
           </div>
@@ -66,10 +66,10 @@ export function OnboardingForm({ userEmail }: { userEmail: string }) {
           {/* Rubro / Vertical Selection Cards */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <Label className="text-neutral-200 font-medium">
-                ¿Qué tipo de negocio vas a gestionar? <span className="text-amber-400">*</span>
+              <Label className="text-slate-200 font-medium">
+                ¿Qué tipo de negocio vas a gestionar? <span className="text-[#5AB4F5]">*</span>
               </Label>
-              <span className="text-xs text-neutral-400">Personaliza colores y flujo del POS</span>
+              <span className="text-xs text-slate-300">Personaliza el flujo del POS</span>
             </div>
 
             {/* Hidden industry input for server action */}
@@ -87,12 +87,8 @@ export function OnboardingForm({ userEmail }: { userEmail: string }) {
                     onClick={() => setSelectedVertical(opt.id)}
                     className={`relative p-4 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer group ${
                       isSelected
-                        ? opt.id === "minimarket"
-                          ? "border-[#FE9820] bg-[#FE9820]/10 ring-2 ring-[#FE9820]/50"
-                          : opt.id === "clothing"
-                          ? "border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/50"
-                          : "border-rose-500 bg-rose-500/10 ring-2 ring-rose-500/50"
-                        : "border-neutral-800 bg-neutral-950/80 hover:border-neutral-700 hover:bg-neutral-950"
+                        ? "border-[#5AB4F5] bg-[#1663A8]/25 ring-2 ring-[#5AB4F5]/50"
+                        : "border-slate-700/80 bg-slate-950/50 hover:border-slate-600 hover:bg-slate-950/75"
                     }`}
                   >
                     <div>
@@ -100,12 +96,8 @@ export function OnboardingForm({ userEmail }: { userEmail: string }) {
                         <div
                           className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors ${
                             isSelected
-                              ? opt.id === "minimarket"
-                                ? "bg-[#FE9820] text-white shadow-xs"
-                                : opt.id === "clothing"
-                                ? "bg-emerald-600 text-white shadow-xs"
-                                : "bg-rose-600 text-white shadow-xs"
-                              : "bg-neutral-900 text-neutral-400 group-hover:text-white"
+                              ? "bg-[#1663A8] text-white shadow-xs"
+                              : "bg-slate-900 text-slate-400 group-hover:text-white"
                           }`}
                         >
                           <Icon className="w-5 h-5" />
@@ -114,12 +106,8 @@ export function OnboardingForm({ userEmail }: { userEmail: string }) {
                         <span
                           className={`w-4 h-4 rounded-full border flex items-center justify-center ${
                             isSelected
-                              ? opt.id === "minimarket"
-                                ? "border-[#FE9820] bg-[#FE9820] text-white"
-                                : opt.id === "clothing"
-                                ? "border-emerald-500 bg-emerald-500 text-white"
-                                : "border-rose-500 bg-rose-500 text-white"
-                              : "border-neutral-700 bg-transparent"
+                              ? "border-[#5AB4F5] bg-[#5AB4F5] text-[#0C3359]"
+                              : "border-slate-600 bg-transparent"
                           }`}
                         >
                           {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
@@ -128,23 +116,20 @@ export function OnboardingForm({ userEmail }: { userEmail: string }) {
 
                       <h4
                         className={`font-bold text-sm mb-1 ${
-                          isSelected ? "text-white" : "text-neutral-300"
+                          isSelected ? "text-white" : "text-slate-200"
                         }`}
                       >
                         {opt.shortLabel}
                       </h4>
-                      <p className="text-xs text-neutral-400 leading-snug line-clamp-3">
+                      <p className="text-xs text-slate-300 leading-snug line-clamp-3">
                         {opt.description}
                       </p>
                     </div>
 
-                    <div className="pt-3 mt-3 border-t border-neutral-800/80 flex items-center gap-1.5">
-                      <span
-                        className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: opt.hex }}
-                      />
-                      <span className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">
-                        Tema {opt.id === "minimarket" ? "Naranja" : opt.id === "clothing" ? "Verde" : "Rojo"}
+                    <div className="pt-3 mt-3 border-t border-slate-700/70 flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[#5AB4F5]" />
+                      <span className="text-[11px] font-semibold text-slate-300 uppercase tracking-wider">
+                        Punto Express
                       </span>
                     </div>
                   </button>
@@ -155,8 +140,8 @@ export function OnboardingForm({ userEmail }: { userEmail: string }) {
 
           {/* Default Currency */}
           <div className="space-y-2">
-            <Label className="text-neutral-200 font-medium">
-              Moneda predeterminada <span className="text-amber-400">*</span>
+            <Label className="text-slate-200 font-medium">
+              Moneda predeterminada <span className="text-[#5AB4F5]">*</span>
             </Label>
             <input type="hidden" name="currency" value={currency} />
             <div className="grid grid-cols-2 gap-3">
@@ -165,15 +150,15 @@ export function OnboardingForm({ userEmail }: { userEmail: string }) {
                 onClick={() => setCurrency("ARS")}
                 className={`flex items-center justify-between p-3 rounded-xl border text-left transition-all cursor-pointer ${
                   currency === "ARS"
-                    ? "border-amber-500 bg-amber-500/10 text-white ring-1 ring-amber-500"
-                    : "border-neutral-800 bg-neutral-950 text-neutral-400 hover:border-neutral-700"
+                    ? "border-[#5AB4F5] bg-[#1663A8]/25 text-white ring-1 ring-[#5AB4F5]"
+                    : "border-slate-700/80 bg-slate-950/50 text-slate-300 hover:border-slate-600"
                 }`}
               >
                 <div>
                   <div className="font-bold text-sm">Pesos Argentinos ($)</div>
-                  <div className="text-xs text-neutral-400">ARS</div>
+                  <div className="text-xs text-slate-300">ARS</div>
                 </div>
-                {currency === "ARS" && <Check className="w-4 h-4 text-amber-500" />}
+                {currency === "ARS" && <Check className="w-4 h-4 text-[#5AB4F5]" />}
               </button>
 
               <button
@@ -181,15 +166,15 @@ export function OnboardingForm({ userEmail }: { userEmail: string }) {
                 onClick={() => setCurrency("USD")}
                 className={`flex items-center justify-between p-3 rounded-xl border text-left transition-all cursor-pointer ${
                   currency === "USD"
-                    ? "border-amber-500 bg-amber-500/10 text-white ring-1 ring-amber-500"
-                    : "border-neutral-800 bg-neutral-950 text-neutral-400 hover:border-neutral-700"
+                    ? "border-[#5AB4F5] bg-[#1663A8]/25 text-white ring-1 ring-[#5AB4F5]"
+                    : "border-slate-700/80 bg-slate-950/50 text-slate-300 hover:border-slate-600"
                 }`}
               >
                 <div>
                   <div className="font-bold text-sm">Dólares ($)</div>
-                  <div className="text-xs text-neutral-400">USD</div>
+                  <div className="text-xs text-slate-300">USD</div>
                 </div>
-                {currency === "USD" && <Check className="w-4 h-4 text-amber-500" />}
+                {currency === "USD" && <Check className="w-4 h-4 text-[#5AB4F5]" />}
               </button>
             </div>
           </div>
@@ -199,13 +184,7 @@ export function OnboardingForm({ userEmail }: { userEmail: string }) {
           <Button
             type="submit"
             disabled={isPending}
-            className={`w-full font-bold h-12 text-base text-white shadow-lg transition-all cursor-pointer ${
-              selectedVertical === "minimarket"
-                ? "bg-[#FE9820] hover:bg-[#FE9820]/90 shadow-orange-500/20"
-                : selectedVertical === "clothing"
-                ? "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20"
-                : "bg-rose-600 hover:bg-rose-700 shadow-rose-500/20"
-            }`}
+            className="w-full font-bold h-12 text-base text-white bg-[#1663A8] hover:bg-[#12518A] shadow-lg shadow-[#1663A8]/25 transition-all cursor-pointer"
           >
             {isPending ? (
               <>

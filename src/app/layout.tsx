@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { TopLoader } from "@/components/ui/top-loader";
 import { PwaRegister } from "@/components/pwa/pwa-register";
@@ -10,18 +10,25 @@ const inter = Inter({
   display: "swap",
 });
 
+const plusJakartaSans = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
+  display: "swap",
+});
+
 export const viewport: Viewport = {
-  themeColor: "#FE9820",
+  themeColor: "#1663A8",
 };
 
 export const metadata: Metadata = {
-  title: "POS Minimercado",
+  title: "Punto Express",
   description: "Punto de venta y gestión de stock ágil",
-  applicationName: "POS App",
+  applicationName: "Punto Express",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "POS App",
+    title: "Punto Express",
   },
   formatDetection: {
     telephone: false,
@@ -44,7 +51,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="es"
       suppressHydrationWarning
-      className={`${inter.variable} font-sans h-full antialiased`}
+      className={`${inter.variable} ${plusJakartaSans.variable} font-sans h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <PwaRegister />

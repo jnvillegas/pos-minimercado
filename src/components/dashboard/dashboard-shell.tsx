@@ -102,10 +102,10 @@ function NavigationGroupList({
   onItemClick?: () => void
   theme?: BusinessTheme
 }) {
-  const primaryText = theme?.primaryText || "text-[#FE9820]"
-  const primaryBg = theme?.primaryBg || "bg-[#FE9820]"
-  const badgeBg = theme?.badgeBg || "bg-[#FE9820]/15"
-  const badgeBorder = theme?.badgeBorder || "border-[#FE9820]/30"
+  const primaryText = theme?.primaryText || "text-[#1663A8]"
+  const primaryBg = theme?.primaryBg || "bg-[#1663A8]"
+  const badgeBg = theme?.badgeBg || "bg-[#1663A8]/10"
+  const badgeBorder = theme?.badgeBorder || "border-[#1663A8]/25"
 
   const isFood = theme?.vertical === "food"
   const groups = NAV_GROUPS.map((group) => {
@@ -133,7 +133,7 @@ function NavigationGroupList({
       {groups.map((group) => (
         <div key={group.title} className="space-y-1">
           {!isCollapsed && (
-            <h3 className="px-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
+            <h3 className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
               {group.title}
             </h3>
           )}
@@ -157,14 +157,14 @@ function NavigationGroupList({
                     isCollapsed ? "justify-center px-2" : "justify-between px-3.5"
                   } py-2.5 rounded-xl text-sm font-medium transition-all ${
                     isActive
-                      ? "text-[#1F1F1F] font-semibold bg-neutral-50/90"
-                      : "text-neutral-500 hover:text-[#1F1F1F] hover:bg-neutral-50/80"
+                      ? "bg-[#1663A8] text-white font-semibold shadow-sm"
+                      : "text-[#64748B] hover:text-[#1E293B] hover:bg-slate-100/80"
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Icon
                       className={`w-5 h-5 shrink-0 transition-colors ${
-                        isActive ? primaryText : "text-neutral-400 group-hover:text-neutral-600"
+                        isActive ? "text-white" : "text-[#64748B] group-hover:text-[#1E293B]"
                       }`}
                     />
                     {!isCollapsed && <span className="truncate">{item.label}</span>}
@@ -174,41 +174,46 @@ function NavigationGroupList({
                     <div className="flex items-center gap-2">
                       {isCashRegisterItem ? (
                         <span
-                          className={`text-[10px] uppercase font-bold px-1.5 py-0.5 rounded tracking-wide flex items-center gap-1 ${
+                          className={`text-[10px] uppercase font-bold px-1.5 py-0.5 rounded tracking-wide flex items-center gap-1 border ${
                             isCashShiftOpen
-                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                              : "bg-neutral-100 text-neutral-500 border border-neutral-200"
+                              ? isActive
+                                ? "bg-white/20 text-white border-white/30"
+                                : "bg-[#2E8B57]/15 text-[#2E8B57] border-[#2E8B57]/30"
+                              : isActive
+                              ? "bg-white/15 text-white/90 border-white/25"
+                              : "bg-slate-100 text-[#64748B] border-slate-200"
                           }`}
                         >
                           <span
                             className={`w-1.5 h-1.5 rounded-full ${
-                              isCashShiftOpen ? "bg-emerald-500 animate-pulse" : "bg-neutral-400"
+                              isCashShiftOpen
+                                ? isActive
+                                  ? "bg-[#5AB4F5] animate-pulse"
+                                  : "bg-[#2E8B57] animate-pulse"
+                                : isActive
+                                ? "bg-white/60"
+                                : "bg-slate-400"
                             }`}
                           />
                           {isCashShiftOpen ? "Abierta" : "Cerrada"}
                         </span>
                       ) : item.badge ? (
                         <span
-                          className={`text-[10px] uppercase font-bold px-1.5 py-0.5 rounded tracking-wide ${
+                          className={`text-[10px] uppercase font-bold px-1.5 py-0.5 rounded tracking-wide border ${
                             isActive
-                              ? `${badgeBg} ${primaryText} ${badgeBorder}`
-                              : "bg-neutral-100 text-neutral-500 border border-neutral-200"
+                              ? "bg-white/20 text-white border-white/30"
+                              : `${badgeBg} ${primaryText} ${badgeBorder}`
                           }`}
                         >
                           {item.badge}
                         </span>
                       ) : null}
-
-                      {/* Right-edge vertical active indicator bar */}
-                      {isActive && (
-                        <span className={`w-1 h-5 rounded-full ${primaryBg} shrink-0 shadow-xs`} />
-                      )}
                     </div>
                   )}
 
-                  {/* If collapsed and active, show small right indicator */}
+                  {/* If collapsed and active, show subtle cyan accent dot */}
                   {isCollapsed && isActive && (
-                    <span className={`absolute right-1 w-1 h-4 rounded-full ${primaryBg}`} />
+                    <span className="absolute right-1.5 top-1.5 w-1.5 h-1.5 rounded-full bg-[#5AB4F5]" />
                   )}
                 </Link>
               )
@@ -248,23 +253,23 @@ export function DashboardShell({
     }[role] || role
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-[#1F1F1F] flex">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#1E293B] flex">
       {/* DESKTOP SIDEBAR */}
       <aside
-        className={`hidden lg:flex flex-col fixed inset-y-0 z-30 bg-white border-r border-neutral-200 shadow-sm transition-all duration-300 ${
+        className={`hidden lg:flex flex-col fixed inset-y-0 z-30 bg-white border-r border-slate-200 shadow-sm transition-all duration-300 ${
           isCollapsed ? "w-20" : "w-64"
         }`}
       >
         {/* Sidebar Brand Header */}
-        <div className="p-4 border-b border-neutral-200 flex items-center justify-between">
+        <div className="p-4 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
             <BrandIcon size={36} className="shrink-0" />
             {!isCollapsed && (
               <div className="min-w-0 flex flex-col">
-                <span className="font-bold text-base tracking-tight text-[#1F1F1F] flex items-center gap-1">
-                  POS <span className={theme.primaryText}>{theme.shortLabel}</span>
+                <span className="font-bold text-base tracking-tight text-[#0C3359] flex items-center gap-1">
+                  Punto <span className="text-[#1663A8]">Express</span>
                 </span>
-                <span className="text-[10px] text-neutral-400 truncate">
+                <span className="text-[10px] text-[#64748B] truncate">
                   {business.name}
                 </span>
               </div>
@@ -273,7 +278,7 @@ export function DashboardShell({
           <button
             type="button"
             onClick={() => setIsCollapsed(!isCollapsed)}
-            className="p-1.5 rounded-lg text-neutral-400 hover:text-[#1F1F1F] hover:bg-neutral-100 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-[#64748B] hover:text-[#1E293B] hover:bg-slate-100 transition-colors cursor-pointer"
             title={isCollapsed ? "Expandir menú" : "Colapsar menú"}
           >
             {isCollapsed ? (
@@ -295,12 +300,12 @@ export function DashboardShell({
         </div>
 
         {/* Sidebar Bottom / User Card */}
-        <div className="p-3 border-t border-neutral-200 space-y-2 mt-auto bg-neutral-50/50">
+        <div className="p-3 border-t border-slate-200 space-y-2 mt-auto bg-slate-50/50">
           {!isCollapsed ? (
             <div className="space-y-0.5 px-1">
               <Link
                 href="/dashboard/settings"
-                className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-neutral-500 hover:text-[#1F1F1F] hover:bg-neutral-100 transition-colors"
+                className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#64748B] hover:text-[#1E293B] hover:bg-slate-100 transition-colors"
               >
                 <HelpCircle className="w-4 h-4" />
                 <span>Centro de Ayuda</span>
@@ -309,8 +314,8 @@ export function DashboardShell({
                 href="/dashboard/settings"
                 className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                   pathname.startsWith("/dashboard/settings")
-                    ? "text-[#FE9820] font-semibold bg-[#FE9820]/10"
-                    : "text-neutral-500 hover:text-[#1F1F1F] hover:bg-neutral-100"
+                    ? "bg-[#1663A8] text-white font-semibold shadow-xs"
+                    : "text-[#64748B] hover:text-[#1E293B] hover:bg-slate-100"
                 }`}
               >
                 <Settings className="w-4 h-4" />
@@ -324,8 +329,8 @@ export function DashboardShell({
                 title="Configuración"
                 className={`p-2 rounded-lg transition-colors ${
                   pathname.startsWith("/dashboard/settings")
-                    ? "text-[#FE9820] bg-[#FE9820]/10"
-                    : "text-neutral-500 hover:text-[#1F1F1F] hover:bg-neutral-100"
+                    ? "bg-[#1663A8] text-white shadow-xs"
+                    : "text-[#64748B] hover:text-[#1E293B] hover:bg-slate-100"
                 }`}
               >
                 <Settings className="w-4 h-4" />
@@ -338,7 +343,7 @@ export function DashboardShell({
             <button
               type="button"
               onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-              className={`w-full p-2 rounded-xl bg-white border border-neutral-200/80 hover:border-neutral-300 hover:bg-neutral-50/80 transition-all flex items-center ${
+              className={`w-full p-2 rounded-xl bg-white border border-slate-200/80 hover:border-slate-300 hover:bg-slate-50/80 transition-all flex items-center ${
                 isCollapsed ? "justify-center" : "justify-between"
               } gap-2.5 shadow-xs`}
             >
@@ -348,24 +353,24 @@ export function DashboardShell({
                 </div>
                 {!isCollapsed && (
                   <div className="min-w-0 text-left">
-                    <p className="text-xs font-semibold text-[#1F1F1F] truncate" title={business.name}>
+                    <p className="text-xs font-semibold text-[#1E293B] truncate" title={business.name}>
                       {business.name}
                     </p>
-                    <p className="text-[10px] text-neutral-400 truncate" title={userEmail}>
+                    <p className="text-[10px] text-[#64748B] truncate" title={userEmail}>
                       {userEmail}
                     </p>
                   </div>
                 )}
               </div>
-              {!isCollapsed && <ChevronsUpDown className="w-3.5 h-3.5 text-neutral-400 shrink-0" />}
+              {!isCollapsed && <ChevronsUpDown className="w-3.5 h-3.5 text-[#64748B] shrink-0" />}
             </button>
 
             {/* Dropdown Menu */}
             {userDropdownOpen && (
-              <div className="absolute bottom-full left-0 right-0 mb-2 p-2 bg-white rounded-2xl border border-neutral-200 shadow-xl space-y-1 z-50 animate-fadeIn">
-                <div className="px-3 py-2 border-b border-neutral-100">
-                  <p className="text-xs font-bold text-[#1F1F1F]">{business.name}</p>
-                  <p className="text-[11px] text-[#FE9820] font-semibold mt-0.5">
+              <div className="absolute bottom-full left-0 right-0 mb-2 p-2 bg-white rounded-2xl border border-slate-200 shadow-xl space-y-1 z-50 animate-fadeIn">
+                <div className="px-3 py-2 border-b border-slate-100">
+                  <p className="text-xs font-bold text-[#1E293B]">{business.name}</p>
+                  <p className="text-[11px] text-[#1663A8] font-semibold mt-0.5">
                     Rol: {roleLabel} • {business.currency}
                   </p>
                 </div>
@@ -373,9 +378,9 @@ export function DashboardShell({
                 <Link
                   href="/dashboard/profile"
                   onClick={() => setUserDropdownOpen(false)}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-neutral-700 hover:text-[#1F1F1F] hover:bg-neutral-50 rounded-lg transition-colors"
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-[#1E293B] hover:bg-slate-50 rounded-lg transition-colors"
                 >
-                  <User className="w-4 h-4 text-[#FE9820]" />
+                  <User className="w-4 h-4 text-[#1663A8]" />
                   <span>Mi Perfil</span>
                 </Link>
 
@@ -424,16 +429,18 @@ export function DashboardShell({
             className="fixed inset-0 bg-black/40 backdrop-blur-sm"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="fixed inset-y-0 left-0 w-72 bg-white border-r border-neutral-200 flex flex-col z-50 shadow-2xl">
-            <div className="flex items-center justify-between p-3.5 border-b border-neutral-200">
+          <div className="fixed inset-y-0 left-0 w-72 bg-white border-r border-slate-200 flex flex-col z-50 shadow-2xl">
+            <div className="flex items-center justify-between p-3.5 border-b border-slate-200">
               <div className="flex items-center gap-2">
                 <BrandIcon size={32} />
-                <span className="font-bold text-sm text-[#1F1F1F]">POS Minimercado</span>
+                <span className="font-bold text-sm text-[#0C3359]">
+                  Punto <span className="text-[#1663A8]">Express</span>
+                </span>
               </div>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-1.5 rounded-lg text-neutral-400 hover:text-[#1F1F1F] hover:bg-neutral-100"
+                className="p-1.5 rounded-lg text-[#64748B] hover:text-[#1E293B] hover:bg-slate-100"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -451,7 +458,7 @@ export function DashboardShell({
                 <Link
                   href="/dashboard/settings"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-neutral-500 hover:text-[#1F1F1F] hover:bg-neutral-100 transition-colors"
+                  className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-neutral-500 hover:text-[#1E293B] hover:bg-neutral-100 transition-colors"
                 >
                   <HelpCircle className="w-4 h-4" />
                   <span>Centro de Ayuda</span>
@@ -459,7 +466,7 @@ export function DashboardShell({
                 <Link
                   href="/dashboard/settings"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-neutral-500 hover:text-[#1F1F1F] hover:bg-neutral-100 transition-colors"
+                  className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-neutral-500 hover:text-[#1E293B] hover:bg-neutral-100 transition-colors"
                 >
                   <Settings className="w-4 h-4" />
                   <span>Configuración</span>
@@ -530,8 +537,8 @@ export function DashboardShell({
         )}
 
         {/* DESKTOP & MOBILE TOP BAR */}
-        <header className="sticky top-0 z-20 h-16 bg-white/90 backdrop-blur border-b border-neutral-200/80 px-4 sm:px-8 flex items-center justify-between">
-          {/* Left Side: User Profile Avatar & Greeting (Image 2 style) + Page Context */}
+        <header className="sticky top-0 z-20 h-16 bg-white/90 backdrop-blur border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between">
+          {/* Left Side: User Profile Avatar & Greeting + Page Context */}
           <div className="flex items-center gap-3">
             <div className="relative">
               <button
@@ -540,7 +547,7 @@ export function DashboardShell({
                   setProfileDropdownOpen(!profileDropdownOpen)
                   setMobileMoreOpen(false)
                 }}
-                className="flex items-center gap-2 p-1 rounded-2xl hover:bg-neutral-100 transition-all text-left"
+                className="flex items-center gap-2 p-1 rounded-2xl hover:bg-slate-100 transition-all text-left"
                 title="Perfil de Usuario"
                 aria-label="Perfil de Usuario"
               >
@@ -548,8 +555,8 @@ export function DashboardShell({
                   {userEmail.charAt(0).toUpperCase()}
                 </div>
                 <div className="block">
-                  <div className="text-[10px] text-neutral-400 font-medium leading-none">Hola,</div>
-                  <div className="text-xs font-bold text-[#1F1F1F] leading-tight truncate max-w-[110px] sm:max-w-[160px]">
+                  <div className="text-[10px] text-[#64748B] font-medium leading-none">Hola,</div>
+                  <div className="text-xs font-bold text-[#1E293B] leading-tight truncate max-w-[110px] sm:max-w-[160px]">
                     {displayName}
                   </div>
                 </div>
@@ -557,14 +564,14 @@ export function DashboardShell({
 
               {/* Profile Dropdown (Superadmin, Support Mode, Cerrar Sesión) */}
               {profileDropdownOpen && (
-                <div className="absolute left-0 mt-2 w-64 bg-white border border-neutral-200 rounded-3xl p-3 shadow-2xl z-50 text-xs space-y-2 animate-in fade-in zoom-in-95 duration-150">
-                    <div className="flex items-center gap-3 p-2.5 bg-neutral-50 rounded-2xl border border-neutral-100">
+                <div className="absolute left-0 mt-2 w-64 bg-white border border-slate-200 rounded-3xl p-3 shadow-2xl z-50 text-xs space-y-2 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="flex items-center gap-3 p-2.5 bg-slate-50 rounded-2xl border border-slate-100">
                       <div className={`w-10 h-10 rounded-full bg-gradient-to-tr ${theme.gradientAvatar} text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs`}>
                         {displayName.charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="font-bold text-[#1F1F1F] truncate">{displayName}</div>
-                        <div className="text-[11px] text-neutral-500 font-medium capitalize">
+                        <div className="font-bold text-[#1E293B] truncate">{displayName}</div>
+                        <div className="text-[11px] text-[#64748B] font-medium capitalize">
                           {roleLabel} • {business.name}
                         </div>
                       </div>
@@ -617,9 +624,9 @@ export function DashboardShell({
               )}
             </div>
 
-            <div className="hidden sm:flex items-center gap-2 text-xs text-neutral-400 font-medium">
+            <div className="hidden sm:flex items-center gap-2 text-xs text-[#64748B] font-medium">
               <span>/</span>
-              <span className="text-[#1F1F1F] font-semibold capitalize">
+              <span className="text-[#1E293B] font-semibold capitalize">
                 {pathname.replace("/dashboard", "").replace("/", "") || "Panel General"}
               </span>
             </div>
@@ -632,30 +639,30 @@ export function DashboardShell({
               <button
                 type="button"
                 onClick={() => setNotifTooltip(!notifTooltip)}
-                className="p-2 rounded-xl border border-neutral-200/80 bg-white hover:bg-neutral-50 text-neutral-600 hover:text-[#1F1F1F] transition-all relative"
+                className="p-2 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 text-[#64748B] hover:text-[#1E293B] transition-all relative"
                 title="Notificaciones"
               >
                 <Bell className="w-4 h-4" />
                 {isCashShiftOpen && (
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#2E8B57] animate-pulse" />
                 )}
               </button>
               {notifTooltip && (
-                <div className="absolute right-0 mt-2 w-64 p-3 bg-white rounded-2xl border border-neutral-200 shadow-xl z-50 text-xs space-y-2 animate-fadeIn">
-                  <div className="font-bold text-[#1F1F1F] border-b border-neutral-100 pb-1.5">
+                <div className="absolute right-0 mt-2 w-64 p-3 bg-white rounded-2xl border border-slate-200 shadow-xl z-50 text-xs space-y-2 animate-fadeIn">
+                  <div className="font-bold text-[#1E293B] border-b border-slate-100 pb-1.5">
                     Notificaciones del Sistema
                   </div>
-                  <div className="flex items-center gap-2 text-neutral-600">
+                  <div className="flex items-center gap-2 text-[#64748B]">
                     <span
                       className={`w-2 h-2 rounded-full ${
-                        isCashShiftOpen ? "bg-emerald-500" : "bg-neutral-400"
+                        isCashShiftOpen ? "bg-[#2E8B57]" : "bg-slate-400"
                       }`}
                     />
                     <span>
-                      Caja actual: <strong>{isCashShiftOpen ? "Abierta" : "Cerrada"}</strong>
+                      Caja actual: <strong className="text-[#1E293B]">{isCashShiftOpen ? "Abierta" : "Cerrada"}</strong>
                     </span>
                   </div>
-                  <div className="text-[11px] text-neutral-400">
+                  <div className="text-[11px] text-[#64748B]">
                     Aislamiento multi-tenant activo para {business.name}.
                   </div>
                 </div>
@@ -665,7 +672,7 @@ export function DashboardShell({
             {/* Quick Action 2: Quick POS / Ticket shortcut (Desktop only) */}
             <Link
               href="/dashboard/pos"
-              className="hidden sm:flex p-2 rounded-xl border border-neutral-200/80 bg-white hover:bg-neutral-50 text-neutral-600 hover:text-[#1F1F1F] transition-all"
+              className="hidden sm:flex p-2 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 text-[#64748B] hover:text-[#1E293B] transition-all"
               title="Abrir terminal de ventas"
             >
               <Printer className="w-4 h-4" />
@@ -676,18 +683,18 @@ export function DashboardShell({
               <button
                 type="button"
                 onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl border border-neutral-200/80 bg-white hover:bg-neutral-50 hover:border-neutral-300 transition-all shadow-xs cursor-pointer"
+                className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 hover:border-slate-300 transition-all shadow-xs cursor-pointer"
               >
-                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-neutral-100 text-neutral-600 border border-neutral-200">
+                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-[#64748B] border border-slate-200">
                   {business.currency}
                 </span>
-                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${theme.badgeBg} ${theme.primaryText} border ${theme.badgeBorder}`}>
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${theme.badgeBg} ${theme.badgeText} border ${theme.badgeBorder}`}>
                   {theme.badgeLabel}
                 </span>
-                <span className="text-xs font-bold text-[#1F1F1F] max-w-[120px] sm:max-w-[180px] truncate">
+                <span className="text-xs font-bold text-[#1E293B] max-w-[120px] sm:max-w-[180px] truncate">
                   {business.name}
                 </span>
-                <ChevronDown className="w-3.5 h-3.5 text-neutral-400" />
+                <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" />
               </button>
             </div>
           </div>
@@ -756,7 +763,7 @@ export function DashboardShell({
           >
             <Landmark className="w-5 h-5" />
             {isCashShiftOpen && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white" />
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#2E8B57] ring-2 ring-white" />
             )}
           </Link>
         )}
@@ -838,8 +845,8 @@ export function DashboardShell({
                   onClick={() => setMobileMoreOpen(false)}
                   className={`block px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-colors ${
                     pathname === "/dashboard"
-                      ? "bg-amber-50 text-amber-900 font-bold"
-                      : "text-neutral-700 hover:text-[#1F1F1F] hover:bg-neutral-50"
+                      ? "bg-[#F0F7FF] text-[#0C3359] font-bold"
+                      : "text-[#64748B] hover:text-[#1E293B] hover:bg-slate-50"
                   }`}
                 >
                   Panel General
@@ -851,8 +858,8 @@ export function DashboardShell({
                     onClick={() => setMobileMoreOpen(false)}
                     className={`block px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-colors ${
                       pathname.startsWith("/dashboard/orders")
-                        ? "bg-rose-50 text-rose-900 font-bold"
-                        : "text-neutral-700 hover:text-[#1F1F1F] hover:bg-neutral-50"
+                        ? "bg-[#F0F7FF] text-[#0C3359] font-bold"
+                        : "text-[#64748B] hover:text-[#1E293B] hover:bg-slate-50"
                     }`}
                   >
                     Pedidos / Despacho
@@ -864,8 +871,8 @@ export function DashboardShell({
                   onClick={() => setMobileMoreOpen(false)}
                   className={`block px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-colors ${
                     pathname.startsWith("/dashboard/reports")
-                      ? "bg-amber-50 text-amber-900 font-bold"
-                      : "text-neutral-700 hover:text-[#1F1F1F] hover:bg-neutral-50"
+                      ? "bg-[#F0F7FF] text-[#0C3359] font-bold"
+                      : "text-[#64748B] hover:text-[#1E293B] hover:bg-slate-50"
                   }`}
                 >
                   Reportes y Estadísticas
@@ -876,8 +883,8 @@ export function DashboardShell({
                   onClick={() => setMobileMoreOpen(false)}
                   className={`block px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-colors ${
                     pathname.startsWith("/dashboard/settings")
-                      ? "bg-amber-50 text-amber-900 font-bold"
-                      : "text-neutral-700 hover:text-[#1F1F1F] hover:bg-neutral-50"
+                      ? "bg-[#F0F7FF] text-[#0C3359] font-bold"
+                      : "text-[#64748B] hover:text-[#1E293B] hover:bg-slate-50"
                   }`}
                 >
                   Configuración del Negocio
@@ -886,7 +893,7 @@ export function DashboardShell({
                 <Link
                   href="/dashboard/settings"
                   onClick={() => setMobileMoreOpen(false)}
-                  className="block px-3.5 py-2.5 rounded-2xl text-xs font-semibold text-neutral-500 hover:text-[#1F1F1F] hover:bg-neutral-50 transition-colors"
+                  className="block px-3.5 py-2.5 rounded-2xl text-xs font-semibold text-[#64748B] hover:text-[#1E293B] hover:bg-slate-50 transition-colors"
                 >
                   Centro de Ayuda
                 </Link>

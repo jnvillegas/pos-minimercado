@@ -69,15 +69,15 @@ export function BrandLogo({
     <div className={`flex items-center gap-3 ${className}`}>
       <BrandIcon size={iconSizes[size]} />
       <div className="flex flex-col">
-        <div className={`flex items-center gap-1.5 font-bold tracking-tight text-foreground ${textSizes[size]}`}>
-          <span>POS</span>
-          <span className="text-[#FE9820] dark:text-[#ECAA49] flex items-center gap-1">
-            Minimercado
-            <BrandStar className="w-3.5 h-3.5 fill-[#FE9820] dark:fill-[#ECAA49] inline-block animate-pulse" />
+        <div className={`flex items-center gap-1.5 font-bold tracking-tight ${textSizes[size]}`}>
+          <span className="text-[#0C3359] dark:text-white">Punto</span>
+          <span className="text-[#1663A8] dark:text-[#5AB4F5] flex items-center gap-1">
+            Express
+            <BrandStar className="w-3.5 h-3.5 fill-[#5AB4F5] dark:fill-[#5AB4F5] inline-block animate-pulse" />
           </span>
         </div>
         {subtitle && (
-          <span className="text-xs text-muted-foreground font-normal">
+          <span className="text-xs text-[#64748B] font-normal">
             {subtitle}
           </span>
         )}
@@ -87,7 +87,7 @@ export function BrandLogo({
 
   if (href) {
     return (
-      <Link href={href} className="inline-flex focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FE9820] rounded-xl">
+      <Link href={href} className="inline-flex focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1663A8] rounded-xl">
         {content}
       </Link>
     )
@@ -103,7 +103,7 @@ export function BrandCard({
 }) {
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#FBDAA9] via-[#FE9820] to-[#FE9820] p-6 text-white shadow-xl shadow-[#FE9820]/20 flex items-center justify-between ${className}`}
+      className={`relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0C3359] via-[#1663A8] to-[#5AB4F5] p-6 text-white shadow-xl shadow-[#1663A8]/20 flex items-center justify-between ${className}`}
     >
       {/* Decorative organic background curve */}
       <div className="absolute -right-8 -bottom-10 w-44 h-44 rounded-full bg-white/10 blur-xl pointer-events-none" />
@@ -113,7 +113,7 @@ export function BrandCard({
         <BrandIcon size={44} className="bg-white/20 shadow-none border border-white/30" />
         <div>
           <h3 className="text-2xl font-bold tracking-tight flex items-center gap-1.5 text-white drop-shadow-sm">
-            POS Minimercado
+            Punto Express
             <BrandStar className="w-4 h-4 fill-white" />
           </h3>
           <p className="text-xs text-white/90 font-medium">

@@ -25,10 +25,10 @@ export default function ResetPasswordPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1.5">
-        <h1 className="text-2xl font-bold tracking-tight text-[#1F1F1F]">
+        <h1 className="text-2xl font-bold tracking-tight text-[#1E293B]">
           Nueva contraseña
         </h1>
-        <p className="text-xs text-neutral-500">
+        <p className="text-xs text-[#64748B]">
           Elegí una contraseña segura para volver a ingresar a tu cuenta.
         </p>
       </div>
@@ -42,7 +42,7 @@ export default function ResetPasswordPage() {
 
           <Link
             href="/login"
-            className="flex items-center justify-center w-full h-11 rounded-xl bg-[#1F1F1F] hover:bg-black text-white font-semibold text-sm shadow-sm transition-all"
+            className="flex items-center justify-center w-full h-11 rounded-xl bg-[#1663A8] hover:bg-[#12518A] text-white font-semibold text-sm shadow-sm transition-all"
           >
             Ir a Iniciar Sesión
           </Link>
@@ -67,7 +67,7 @@ export default function ResetPasswordPage() {
                 placeholder="Mínimo 6 caracteres"
                 required
                 autoComplete="new-password"
-                className="h-11 rounded-xl border-neutral-200 bg-white pr-10 text-sm text-[#1F1F1F] placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-neutral-900"
+                className="h-11 rounded-xl border-slate-200 bg-white pr-10 text-sm text-[#1E293B] placeholder:text-[#64748B]/70 focus:border-[#1663A8] focus:ring-[#1663A8]"
               />
               <button
                 type="button"
@@ -99,7 +99,7 @@ export default function ResetPasswordPage() {
                 placeholder="Repetí tu contraseña"
                 required
                 autoComplete="new-password"
-                className="h-11 rounded-xl border-neutral-200 bg-white pr-10 text-sm text-[#1F1F1F] placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-neutral-900"
+                className="h-11 rounded-xl border-slate-200 bg-white pr-10 text-sm text-[#1E293B] placeholder:text-[#64748B]/70 focus:border-[#1663A8] focus:ring-[#1663A8]"
               />
               <button
                 type="button"
@@ -119,7 +119,7 @@ export default function ResetPasswordPage() {
           <Button
             type="submit"
             disabled={isPending}
-            className="w-full h-11 rounded-xl bg-[#1F1F1F] hover:bg-black text-white font-semibold text-sm shadow-sm transition-all cursor-pointer mt-2"
+            className="w-full h-11 rounded-xl bg-[#1663A8] hover:bg-[#12518A] focus-visible:ring-[#0C3359] text-white font-semibold text-sm shadow-sm transition-all cursor-pointer mt-2"
           >
             {isPending ? (
               <>
@@ -134,10 +134,10 @@ export default function ResetPasswordPage() {
       )}
 
       {!state?.success && (
-        <p className="text-xs text-center text-neutral-500">
+        <p className="text-xs text-center text-[#64748B]">
           <Link
             href="/login"
-            className="text-[#FE9820] hover:text-[#FE9820]/80 font-semibold transition-colors"
+            className="text-[#1663A8] hover:text-[#0C3359] font-semibold transition-colors"
           >
             Volver a Iniciar Sesión
           </Link>

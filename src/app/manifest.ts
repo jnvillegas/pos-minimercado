@@ -2,15 +2,15 @@ import type { MetadataRoute } from "next"
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "POS Minimercado — Gestión Comercial",
-    short_name: "POS App",
+    name: "Punto Express — Gestión Comercial",
+    short_name: "Punto Express",
     description: "Punto de venta ágil, control de stock, caja y ventas multi-rubro.",
     start_url: "/",
     scope: "/",
     display: "standalone",
     orientation: "any",
-    background_color: "#F8F9FA",
-    theme_color: "#FE9820",
+    background_color: "#F8FAFC",
+    theme_color: "#1663A8",
     categories: ["business", "finance", "productivity"],
     icons: [
       {

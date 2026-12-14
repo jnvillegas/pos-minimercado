@@ -17,7 +17,7 @@ import {
 } from "recharts"
 import type { FinancialReportData } from "./reports-view"
 
-const PIE_COLORS = ["#10b981", "#3b82f6", "#f59e0b", "#8b5cf6", "#ec4899"]
+const PIE_COLORS = ["#1663A8", "#2E8B57", "#5AB4F5", "#0C3359", "#64748B"]
 
 interface ReportsChartsProps {
   report: FinancialReportData
@@ -53,13 +53,13 @@ export function ReportsCharts({ report, currency }: ReportsChartsProps) {
       {/* Visual Analytics Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Chart 1: Daily Revenue Trend (Area Chart) */}
-        <div className="lg:col-span-2 rounded-2xl bg-white border border-neutral-200 p-5 shadow-sm space-y-4">
+        <div className="lg:col-span-2 rounded-2xl bg-white border border-slate-200 p-5 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-[#FE9820]" />
-              <h3 className="font-bold text-[#1F1F1F] text-sm">Evolución de Facturación Diaria</h3>
+              <TrendingUp className="w-4 h-4 text-[#1663A8]" />
+              <h3 className="font-bold text-[#1E293B] text-sm">Evolución de Facturación Diaria</h3>
             </div>
-            <span className="text-[11px] text-neutral-500">Monto total facturado por día</span>
+            <span className="text-[11px] text-[#64748B]">Monto total facturado por día</span>
           </div>
 
           <div className="h-64 w-full pt-2">
@@ -68,26 +68,26 @@ export function ReportsCharts({ report, currency }: ReportsChartsProps) {
                 <AreaChart data={report.daily_trend}>
                   <defs>
                     <linearGradient id="revenueGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.0} />
+                      <stop offset="5%" stopColor="#1663A8" stopOpacity={0.35} />
+                      <stop offset="95%" stopColor="#5AB4F5" stopOpacity={0.0} />
                     </linearGradient>
                   </defs>
                   <XAxis
                     dataKey="sale_date"
-                    stroke="#737373"
+                    stroke="#64748B"
                     fontSize={11}
                     tickLine={false}
                   />
                   <YAxis
-                    stroke="#737373"
+                    stroke="#64748B"
                     fontSize={11}
                     tickLine={false}
                     tickFormatter={(val) => `$${val.toLocaleString("es-AR")}`}
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "#171717",
-                      borderColor: "#262626",
+                      backgroundColor: "#0C3359",
+                      borderColor: "#1663A8",
                       borderRadius: "12px",
                       color: "#fff",
                       fontSize: "12px",
@@ -97,7 +97,7 @@ export function ReportsCharts({ report, currency }: ReportsChartsProps) {
                   <Area
                     type="monotone"
                     dataKey="revenue"
-                    stroke="#f59e0b"
+                    stroke="#1663A8"
                     strokeWidth={2.5}
                     fillOpacity={1}
                     fill="url(#revenueGrad)"
@@ -113,11 +113,11 @@ export function ReportsCharts({ report, currency }: ReportsChartsProps) {
         </div>
 
         {/* Chart 2: Payment Methods Share (Donut / Pie Chart) */}
-        <div className="rounded-2xl bg-white border border-neutral-200 p-5 shadow-sm space-y-4">
+        <div className="rounded-2xl bg-white border border-slate-200 p-5 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <CreditCard className="w-4 h-4 text-emerald-400" />
-              <h3 className="font-bold text-[#1F1F1F] text-sm">Métodos de Cobro</h3>
+              <CreditCard className="w-4 h-4 text-[#2E8B57]" />
+              <h3 className="font-bold text-[#1E293B] text-sm">Métodos de Cobro</h3>
             </div>
           </div>
 
@@ -185,15 +185,15 @@ export function ReportsCharts({ report, currency }: ReportsChartsProps) {
       </div>
 
       {/* Chart 3: Peak Hours Distribution (Bar Chart) */}
-      <div className="rounded-2xl bg-white border border-neutral-200 p-5 shadow-sm space-y-4">
+      <div className="rounded-2xl bg-white border border-slate-200 p-5 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Clock className="w-4 h-4 text-blue-400" />
-            <h3 className="font-bold text-[#1F1F1F] text-sm">
+            <Clock className="w-4 h-4 text-[#1663A8]" />
+            <h3 className="font-bold text-[#1E293B] text-sm">
               Horarios Pico de Atención (Volumen de Tickets)
             </h3>
           </div>
-          <span className="text-[11px] text-neutral-500">
+          <span className="text-[11px] text-[#64748B]">
             Identificá las franjas horarias con mayor afluencia de clientes
           </span>
         </div>
@@ -204,21 +204,21 @@ export function ReportsCharts({ report, currency }: ReportsChartsProps) {
               <BarChart data={report.hourly_distribution}>
                 <XAxis
                   dataKey="hour_of_day"
-                  stroke="#737373"
+                  stroke="#64748B"
                   fontSize={11}
                   tickLine={false}
                   tickFormatter={(val) => `${val}:00`}
                 />
                 <YAxis
-                  stroke="#737373"
+                  stroke="#64748B"
                   fontSize={11}
                   tickLine={false}
                   allowDecimals={false}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: "#171717",
-                    borderColor: "#262626",
+                    backgroundColor: "#0C3359",
+                    borderColor: "#1663A8",
                     borderRadius: "12px",
                     color: "#fff",
                     fontSize: "12px",
@@ -228,7 +228,7 @@ export function ReportsCharts({ report, currency }: ReportsChartsProps) {
                 />
                 <Bar
                   dataKey="sales_count"
-                  fill="#3b82f6"
+                  fill="#1663A8"
                   radius={[6, 6, 0, 0]}
                 />
               </BarChart>

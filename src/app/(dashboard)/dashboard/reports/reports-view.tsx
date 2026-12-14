@@ -196,7 +196,7 @@ export function ReportsView({
       {/* Header and Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-[#1F1F1F]">
+          <h1 className="text-2xl font-black tracking-tight text-[#1E293B]">
             Reportes Financieros y Rentabilidad
           </h1>
           <p className="text-xs text-neutral-400 mt-0.5">
@@ -221,8 +221,8 @@ export function ReportsView({
                 disabled={isPending}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                   activePeriod === p.id
-                    ? "bg-[#FE9820] text-neutral-950 shadow-sm"
-                    : "text-neutral-400 hover:text-[#1F1F1F]"
+                    ? "bg-[#1663A8] text-white shadow-sm"
+                    : "text-neutral-400 hover:text-[#1E293B]"
                 }`}
               >
                 {p.label}
@@ -233,7 +233,7 @@ export function ReportsView({
           {/* Export to Excel */}
           <button
             onClick={handleExportExcel}
-            className="px-3.5 py-2 rounded-xl bg-white border border-neutral-200 hover:border-neutral-300 text-xs font-semibold text-neutral-800 hover:text-[#1F1F1F] transition-all flex items-center gap-2 shadow-sm"
+            className="px-3.5 py-2 rounded-xl bg-white border border-neutral-200 hover:border-neutral-300 text-xs font-semibold text-neutral-800 hover:text-[#1E293B] transition-all flex items-center gap-2 shadow-sm"
           >
             <Download className="w-3.5 h-3.5 text-amber-500" />
             <span>Exportar Excel</span>
@@ -243,7 +243,7 @@ export function ReportsView({
 
       {/* Loading state indicator */}
       {isPending && (
-        <div className="p-3 rounded-xl bg-white/60 border border-neutral-200 text-xs text-[#FE9820] flex items-center gap-2 animate-pulse">
+        <div className="p-3 rounded-xl bg-white/60 border border-neutral-200 text-xs text-[#1663A8] flex items-center gap-2 animate-pulse">
           <RefreshCw className="w-3.5 h-3.5 animate-spin" />
           <span>Actualizando métricas financieras...</span>
         </div>
@@ -271,7 +271,7 @@ export function ReportsView({
             <span className="font-medium uppercase tracking-wider">Facturación</span>
             <DollarSign className="w-4 h-4 text-emerald-400" />
           </div>
-          <h3 className="text-xl font-bold font-mono text-[#1F1F1F] mt-1">
+          <h3 className="text-xl font-bold font-mono text-[#1E293B] mt-1">
             {formatMoney(report.gross_revenue)}
           </h3>
           <p className="text-[11px] text-neutral-500 mt-1">Ingresos brutos por ventas</p>
@@ -307,7 +307,7 @@ export function ReportsView({
         <div className="p-4 rounded-2xl bg-white border border-neutral-200 shadow-sm">
           <div className="flex items-center justify-between text-neutral-400 text-xs mb-1">
             <span className="font-medium uppercase tracking-wider">Ticket Promedio</span>
-            <ShoppingBag className="w-4 h-4 text-[#FE9820]" />
+            <ShoppingBag className="w-4 h-4 text-[#1663A8]" />
           </div>
           <h3 className="text-xl font-bold font-mono text-amber-300 mt-1">
             {formatMoney(report.aov)}
@@ -321,7 +321,7 @@ export function ReportsView({
             <span className="font-medium uppercase tracking-wider">Operaciones</span>
             <TrendingUp className="w-4 h-4 text-blue-400" />
           </div>
-          <h3 className="text-xl font-bold font-mono text-[#1F1F1F] mt-1">
+          <h3 className="text-xl font-bold font-mono text-[#1E293B] mt-1">
             {report.sales_count}
           </h3>
           <p className="text-[11px] text-neutral-500 mt-1">Tickets emitidos</p>
@@ -335,8 +335,8 @@ export function ReportsView({
       <div className="rounded-2xl bg-white border border-neutral-200 overflow-hidden shadow-sm">
         <div className="p-4 border-b border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Trophy className="w-5 h-5 text-[#FE9820]" />
-            <h3 className="font-bold text-[#1F1F1F] text-base">
+            <Trophy className="w-5 h-5 text-[#1663A8]" />
+            <h3 className="font-bold text-[#1E293B] text-base">
               Top 10 Productos Más Rentables y Vendidos
             </h3>
           </div>
@@ -347,7 +347,7 @@ export function ReportsView({
               className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
                 productSortBy === "profit"
                   ? "bg-emerald-500 text-neutral-950 shadow-sm"
-                  : "text-neutral-400 hover:text-[#1F1F1F]"
+                  : "text-neutral-400 hover:text-[#1E293B]"
               }`}
             >
               Mayor Ganancia ($)
@@ -356,8 +356,8 @@ export function ReportsView({
               onClick={() => setProductSortBy("units")}
               className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
                 productSortBy === "units"
-                  ? "bg-[#FE9820] text-neutral-950 shadow-sm"
-                  : "text-neutral-400 hover:text-[#1F1F1F]"
+                  ? "bg-[#1663A8] text-white shadow-sm"
+                  : "text-neutral-400 hover:text-[#1E293B]"
               }`}
             >
               Más Vendidos (Unidades)
@@ -404,7 +404,7 @@ export function ReportsView({
                       <td className="py-3 px-4 text-center font-bold text-xs font-mono text-amber-500">
                         {idx + 1}
                       </td>
-                      <td className="py-3 px-4 font-semibold text-[#1F1F1F]">
+                      <td className="py-3 px-4 font-semibold text-[#1E293B]">
                         {prod.product_name}
                       </td>
                       <td className="py-3 px-4 text-center font-mono font-bold text-neutral-700">
@@ -425,7 +425,7 @@ export function ReportsView({
                             margin >= 40
                               ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
                               : margin >= 20
-                              ? "bg-[#FE9820]/10 text-[#FE9820] border border-[#FE9820]/30"
+                              ? "bg-[#1663A8]/10 text-[#1663A8] border border-[#1663A8]/30"
                               : "bg-neutral-100 text-neutral-600"
                           }`}
                         >

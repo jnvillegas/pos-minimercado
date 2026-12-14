@@ -157,7 +157,7 @@ function NavigationGroupList({
                     isCollapsed ? "justify-center px-2" : "justify-between px-3.5"
                   } py-2.5 rounded-xl text-sm font-medium transition-all ${
                     isActive
-                      ? "bg-[#1663A8] text-white font-semibold shadow-sm"
+                      ? `${primaryBg} text-white font-semibold shadow-sm`
                       : "text-[#64748B] hover:text-[#1E293B] hover:bg-slate-100/80"
                   }`}
                 >
@@ -314,7 +314,7 @@ export function DashboardShell({
                 href="/dashboard/settings"
                 className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                   pathname.startsWith("/dashboard/settings")
-                    ? "bg-[#1663A8] text-white font-semibold shadow-xs"
+                    ? `${theme.primaryBg} text-white font-semibold shadow-xs`
                     : "text-[#64748B] hover:text-[#1E293B] hover:bg-slate-100"
                 }`}
               >
@@ -329,7 +329,7 @@ export function DashboardShell({
                 title="Configuración"
                 className={`p-2 rounded-lg transition-colors ${
                   pathname.startsWith("/dashboard/settings")
-                    ? "bg-[#1663A8] text-white shadow-xs"
+                    ? `${theme.primaryBg} text-white shadow-xs`
                     : "text-[#64748B] hover:text-[#1E293B] hover:bg-slate-100"
                 }`}
               >

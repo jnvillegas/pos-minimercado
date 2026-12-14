@@ -3,6 +3,7 @@ import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { TopLoader } from "@/components/ui/top-loader";
 import { PwaRegister } from "@/components/pwa/pwa-register";
+import { PwaInstallPrompt } from "@/components/pwa/pwa-install-prompt";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <PwaRegister />
+        <PwaInstallPrompt />
         <TopLoader />
         {children}
       </body>

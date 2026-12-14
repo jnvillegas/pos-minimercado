@@ -4,6 +4,12 @@ export const openShiftSchema = z.object({
   initialCash: z.coerce
     .number()
     .min(0, "El fondo inicial no puede ser negativo"),
+  registerName: z
+    .string()
+    .trim()
+    .min(1, "Ingresá el nombre de la caja")
+    .max(40, "El nombre es demasiado largo")
+    .default("Caja Principal"),
 });
 
 export type OpenShiftInput = z.infer<typeof openShiftSchema>;

@@ -24,18 +24,31 @@ export async function createCashMovementAction(
 
   let shiftId: string | null = null
 
-  // If affect_shift is true and payment method is cash, associate with active open shift
+  // If affect_shift is true and payment method is cash, prefer this user's active open shift first
   if (parsed.data.affect_shift && parsed.data.payment_method === "cash") {
-    const { data: openShift } = await supabase
+    const { data: userOpenShift } = await supabase
       .from("cash_shifts")
       .select("id")
       .eq("business_id", businessId)
+      .eq("opened_by", user.id)
       .eq("status", "open")
       .limit(1)
       .maybeSingle()
 
-    if (openShift) {
-      shiftId = openShift.id
+    if (userOpenShift) {
+      shiftId = userOpenShift.id
+    } else {
+      const { data: anyOpenShift } = await supabase
+        .from("cash_shifts")
+        .select("id")
+        .eq("business_id", businessId)
+        .eq("status", "open")
+        .limit(1)
+        .maybeSingle()
+
+      if (anyOpenShift) {
+        shiftId = anyOpenShift.id
+      }
     }
   }
 

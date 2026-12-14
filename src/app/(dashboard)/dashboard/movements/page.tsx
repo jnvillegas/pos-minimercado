@@ -11,16 +11,25 @@ export const instant = false
 
 export default async function MovementsPage() {
   await connection()
-  const { business } = await getActiveBusinessContext()
+  const { user, business } = await getActiveBusinessContext()
 
   const supabase = await createClient()
 
-  // Fetch active open shift, POS sales with line items, and manual cash movements in parallel
+  // Fetch active open shift (preferring current user's open shift), POS sales with line items, and manual cash movements in parallel
   const [
-    { data: openShift },
+    { data: userOpenShift },
+    { data: anyOpenShift },
     { data: rawSales, error: salesError },
     { data: rawMovements, error: movementsError },
   ] = await Promise.all([
+    supabase
+      .from("cash_shifts")
+      .select("id")
+      .eq("business_id", business.id)
+      .eq("opened_by", user.id)
+      .eq("status", "open")
+      .limit(1)
+      .maybeSingle(),
     supabase
       .from("cash_shifts")
       .select("id")
@@ -56,6 +65,8 @@ export default async function MovementsPage() {
       .order("created_at", { ascending: false })
       .limit(100),
   ])
+
+  const openShift = userOpenShift ?? anyOpenShift
 
   if (salesError) {
     console.error("Error fetching sales for movements:", salesError)

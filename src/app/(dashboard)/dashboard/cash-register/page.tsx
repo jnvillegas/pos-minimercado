@@ -4,11 +4,51 @@ import { createClient } from "@/lib/supabase/server"
 import { getActiveBusinessContext } from "@/lib/auth/business-context"
 import {
   CashRegisterView,
-  ShiftRecord,
+  OpenShiftEntry,
   ShiftMetrics,
+  ShiftRecord,
 } from "./cash-register-view"
 
 export const instant = false
+
+type RawShiftRow = {
+  id: string
+  business_id: string
+  opened_by: string
+  closed_by: string | null
+  opened_at: string
+  closed_at: string | null
+  initial_cash: number | string
+  expected_cash: number | string | null
+  actual_cash: number | string | null
+  difference: number | string | null
+  notes: string | null
+  status: string
+  created_at: string
+  register_name?: string | null
+}
+
+function mapShiftRow(row: RawShiftRow): ShiftRecord {
+  return {
+    id: row.id,
+    business_id: row.business_id,
+    opened_by: row.opened_by,
+    closed_by: row.closed_by,
+    opened_at: row.opened_at,
+    closed_at: row.closed_at,
+    initial_cash: Number(row.initial_cash),
+    expected_cash: row.expected_cash !== null ? Number(row.expected_cash) : null,
+    actual_cash: row.actual_cash !== null ? Number(row.actual_cash) : null,
+    difference: row.difference !== null ? Number(row.difference) : null,
+    notes: row.notes,
+    status: row.status as "open" | "closed",
+    created_at: row.created_at,
+    register_name:
+      typeof row.register_name === "string" && row.register_name.trim().length > 0
+        ? row.register_name.trim()
+        : "Caja Principal",
+  }
+}
 
 export default async function CashRegisterPage() {
   await connection()
@@ -16,54 +56,82 @@ export default async function CashRegisterPage() {
 
   const supabase = await createClient()
 
-  const shiftColumns =
+  const legacyShiftColumns =
     "id, business_id, opened_by, closed_by, opened_at, closed_at, initial_cash, expected_cash, actual_cash, difference, notes, status, created_at"
+  const shiftColumnsWithRegister = `${legacyShiftColumns}, register_name`
 
-  // 1. Fetch current open shift (if any) and shift history (last 30 shifts) in parallel
-  const [{ data: rawActiveShift }, { data: rawHistory }] = await Promise.all([
+  // 1. Fetch all open shifts and closed shift history in parallel (with fallback if register_name is not yet migrated)
+  const [openRes, historyRes] = await Promise.all([
     supabase
       .from("cash_shifts")
-      .select(shiftColumns)
+      .select(shiftColumnsWithRegister)
       .eq("business_id", business.id)
       .eq("status", "open")
-      .limit(1)
-      .maybeSingle(),
+      .order("opened_at", { ascending: true })
+      .limit(20),
     supabase
       .from("cash_shifts")
-      .select(shiftColumns)
+      .select(shiftColumnsWithRegister)
       .eq("business_id", business.id)
+      .eq("status", "closed")
       .order("created_at", { ascending: false })
       .limit(30),
   ])
 
-  let activeShift: ShiftRecord | null = null
-  let activeMetrics: ShiftMetrics | null = null
+  let rawOpenShifts: RawShiftRow[] = (openRes.data as RawShiftRow[] | null) || []
+  let rawHistory: RawShiftRow[] = (historyRes.data as RawShiftRow[] | null) || []
 
-  if (rawActiveShift) {
-    activeShift = {
-      id: rawActiveShift.id,
-      business_id: rawActiveShift.business_id,
-      opened_by: rawActiveShift.opened_by,
-      closed_by: rawActiveShift.closed_by,
-      opened_at: rawActiveShift.opened_at,
-      closed_at: rawActiveShift.closed_at,
-      initial_cash: Number(rawActiveShift.initial_cash),
-      expected_cash: rawActiveShift.expected_cash !== null ? Number(rawActiveShift.expected_cash) : null,
-      actual_cash: rawActiveShift.actual_cash !== null ? Number(rawActiveShift.actual_cash) : null,
-      difference: rawActiveShift.difference !== null ? Number(rawActiveShift.difference) : null,
-      notes: rawActiveShift.notes,
-      status: rawActiveShift.status as "open" | "closed",
-      created_at: rawActiveShift.created_at,
-    }
+  if (openRes.error || historyRes.error) {
+    const [fallbackOpen, fallbackHistory] = await Promise.all([
+      openRes.error
+        ? supabase
+            .from("cash_shifts")
+            .select(legacyShiftColumns)
+            .eq("business_id", business.id)
+            .eq("status", "open")
+            .order("opened_at", { ascending: true })
+            .limit(20)
+        : Promise.resolve({ data: rawOpenShifts }),
+      historyRes.error
+        ? supabase
+            .from("cash_shifts")
+            .select(legacyShiftColumns)
+            .eq("business_id", business.id)
+            .eq("status", "closed")
+            .order("created_at", { ascending: false })
+            .limit(30)
+        : Promise.resolve({ data: rawHistory }),
+    ])
 
-    // Call metrics RPC for the active shift
-    const { data: metricsData } = await supabase.rpc("get_active_shift_metrics", {
-      p_shift_id: rawActiveShift.id,
-    })
+    rawOpenShifts = (fallbackOpen.data as RawShiftRow[] | null) || []
+    rawHistory = (fallbackHistory.data as RawShiftRow[] | null) || []
+  }
 
-    if (metricsData) {
+  const isCashier = role === "cashier"
+
+  const mappedOpenShifts: ShiftRecord[] = rawOpenShifts.map(mapShiftRow)
+  const inUseRegisterNames: string[] = mappedOpenShifts.map((s) => s.register_name)
+  const visibleOpenShifts: ShiftRecord[] = isCashier
+    ? mappedOpenShifts.filter((s) => s.opened_by === user.id)
+    : mappedOpenShifts
+
+  const historyShifts: ShiftRecord[] = rawHistory.map((row) => {
+    const mapped = mapShiftRow(row)
+    return isCashier
+      ? { ...mapped, expected_cash: null, difference: null }
+      : mapped
+  })
+
+  // 2. Fetch live metrics only for visible open shifts in parallel
+  const metricsResults = await Promise.all(
+    visibleOpenShifts.map(async (shift): Promise<ShiftMetrics | null> => {
+      const { data: metricsData } = await supabase.rpc("get_active_shift_metrics", {
+        p_shift_id: shift.id,
+      })
+
+      if (!metricsData) return null
       const m = metricsData as Record<string, unknown>
-      activeMetrics = {
+      return {
         shift_id: String(m.shift_id),
         status: String(m.status),
         initial_cash: Number(m.initial_cash || 0),
@@ -74,24 +142,43 @@ export default async function CashRegisterPage() {
         sales_count: Number(m.sales_count || 0),
         expected_cash: Number(m.expected_cash || 0),
       }
+    })
+  )
+
+  // 3. Optionally resolve operator display names from user_profiles (resilient if table/policy unavailable)
+  const operatorNamesMap = new Map<string, string>()
+  const uniqueOpenerIds = Array.from(
+    new Set(visibleOpenShifts.map((s) => s.opened_by).filter(Boolean))
+  )
+
+  if (uniqueOpenerIds.length > 0) {
+    try {
+      const { data: profiles } = await supabase
+        .from("user_profiles")
+        .select("id, full_name")
+        .in("id", uniqueOpenerIds)
+
+      if (profiles) {
+        for (const p of profiles as { id: string; full_name: string | null }[]) {
+          if (p.full_name && p.full_name.trim().length > 0) {
+            operatorNamesMap.set(p.id, p.full_name.trim())
+          }
+        }
+      }
+    } catch {
+      // Ignore profile lookup errors and use safe display fallbacks
     }
   }
 
-  const historyShifts: ShiftRecord[] = (rawHistory || []).map((s) => ({
-    id: s.id,
-    business_id: s.business_id,
-    opened_by: s.opened_by,
-    closed_by: s.closed_by,
-    opened_at: s.opened_at,
-    closed_at: s.closed_at,
-    initial_cash: Number(s.initial_cash),
-    expected_cash: s.expected_cash !== null ? Number(s.expected_cash) : null,
-    actual_cash: s.actual_cash !== null ? Number(s.actual_cash) : null,
-    difference: s.difference !== null ? Number(s.difference) : null,
-    notes: s.notes,
-    status: s.status as "open" | "closed",
-    created_at: s.created_at,
-  }))
+  const openShifts: OpenShiftEntry[] = visibleOpenShifts.map((shift, idx) => {
+    const profileName = operatorNamesMap.get(shift.opened_by)
+    const fallbackName = shift.opened_by === user.id ? "Vos" : "Cajero"
+    return {
+      shift,
+      metrics: metricsResults[idx] ?? null,
+      operatorName: profileName || fallbackName,
+    }
+  })
 
   return (
     <div className="space-y-6">
@@ -101,13 +188,14 @@ export default async function CashRegisterPage() {
           Caja y Control de Turnos
         </h1>
         <p className="text-xs text-neutral-500 mt-0.5">
-          Apertura de turno, arqueo ciego, control de diferencias y auditoría de efectivo
+          Apertura de turno, múltiples cajas en simultáneo, arqueo ciego y auditoría de efectivo
         </p>
       </div>
 
       <CashRegisterView
-        activeShift={activeShift}
-        activeMetrics={activeMetrics}
+        currentUserId={user.id}
+        openShifts={openShifts}
+        inUseRegisterNames={inUseRegisterNames}
         historyShifts={historyShifts}
         businessId={business.id}
         currency={business.currency || "ARS"}

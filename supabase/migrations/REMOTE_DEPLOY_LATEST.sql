@@ -125,9 +125,15 @@ on conflict (id) do update set
   highlight = excluded.highlight,
   features = excluded.features;
 
--- 5. Columna de notas de suscripción en comercios
+-- 5. Columnas de suscripción y facturación en comercios
 alter table public.businesses
-  add column if not exists subscription_notes text default '';
+  add column if not exists subscription_plan text not null default 'basic',
+  add column if not exists subscription_status text not null default 'active',
+  add column if not exists subscription_price numeric(12, 2) not null default 0,
+  add column if not exists subscription_renewal_at timestamptz,
+  add column if not exists subscription_notes text default '',
+  add column if not exists business_cuit text default '',
+  add column if not exists billing_alias text default '';
 
 -- 6. Políticas de acceso a comercios para Superadmin
 drop policy if exists "Platform admins can view all businesses" on public.businesses;

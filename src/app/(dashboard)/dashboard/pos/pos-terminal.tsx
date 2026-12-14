@@ -154,13 +154,16 @@ export function PosTerminal({
   })
 
   // Cart operations
-  const addToCart = (product: ProductItem) => {
+  const addToCart = (product: ProductItem, quantityToAdd = 1) => {
+    const safeQty = Number(quantityToAdd.toFixed(2))
+    if (!Number.isFinite(safeQty) || safeQty <= 0) return
+
     setCart((prev) => {
       const existing = prev.find((item) => item.product_id === product.id)
       if (existing) {
         return prev.map((item) =>
           item.product_id === product.id
-            ? { ...item, quantity: item.quantity + 1 }
+            ? { ...item, quantity: Number((item.quantity + safeQty).toFixed(2)) }
             : item
         )
       }
@@ -172,7 +175,7 @@ export function PosTerminal({
           barcode: product.barcode,
           unit_price: Number(product.sale_price),
           unit_cost: Number(product.cost_price),
-          quantity: 1,
+          quantity: safeQty,
           maxStock: Number(product.stock),
         },
       ]
@@ -230,48 +233,67 @@ export function PosTerminal({
   }
 
   // Unified barcode processor (used by USB pistol, Camera scanner, and Manual enter)
+  // Supports optional multiplier prefix: "3*7791290..." or "0.5*1234"
   const processBarcode = (code: string): boolean => {
     const trimmed = code.trim()
     if (!trimmed) return false
 
+    let quantity = 1
+    let lookupCode = trimmed
+
+    const multiplierMatch = trimmed.match(/^(\d+(?:[.,]\d+)?)\s*\*\s*(.+)$/)
+    if (multiplierMatch) {
+      const parsedQty = parseFloat(multiplierMatch[1].replace(",", "."))
+      if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
+        setBarcodeAlert("La cantidad del multiplicador debe ser mayor a 0.")
+        setBarcodeInput("")
+        playBeepSound(false)
+        return false
+      }
+      quantity = Number(parsedQty.toFixed(2))
+      lookupCode = multiplierMatch[2].trim()
+    }
+
+    if (!lookupCode) return false
+
     // Match exact barcode or barcode stripping leading zeroes (common in EAN/UPC barcodes)
-    const cleanScanned = trimmed.replace(/^0+/, "")
+    const cleanScanned = lookupCode.replace(/^0+/, "")
     const matched = products.find(
       (p) =>
-        p.barcode === trimmed ||
+        p.barcode === lookupCode ||
         (p.barcode && p.barcode.replace(/^0+/, "") === cleanScanned)
     )
 
     if (matched) {
-      addToCart(matched)
+      addToCart(matched, quantity)
       setBarcodeInput("")
       setBarcodeAlert(null)
       playBeepSound(true)
       return true
     } else {
-      setBarcodeAlert(`No se encontró ningún producto con el código: ${trimmed}`)
+      setBarcodeAlert(`No se encontró ningún producto con el código: ${lookupCode}`)
       setBarcodeInput("")
       playBeepSound(false)
       return false
     }
   }
 
-  // Global keydown listener for USB & Bluetooth barcode scanners (works even without focus)
+  // Global keydown listener for USB & Bluetooth barcode scanners (works when focus is outside inputs)
   useEffect(() => {
     let buffer = ""
     let lastKeyTime = 0
 
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      // Do not intercept if user is typing in modals, note inputs, or other text controls
+      // Do not intercept if user is typing in any input (including barcodeInputRef, so "3*" + USB scan submits via form)
       const target = e.target as HTMLElement | null
-      const isOtherInput =
+      const isAnyInput =
         target &&
-        target !== barcodeInputRef.current &&
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
           target.isContentEditable)
 
-      if (isOtherInput) return
+      if (isAnyInput) return
 
       const now = Date.now()
 
@@ -428,12 +450,15 @@ export function PosTerminal({
                 type="text"
                 value={barcodeInput}
                 onChange={(e) => setBarcodeInput(e.target.value)}
-                placeholder="Escanear con pistola USB / Bluetooth (o tipear código + Enter)..."
-                className={`w-full pl-11 pr-24 py-3 bg-white border-2 border-neutral-200 ${theme.primaryRing} rounded-xl text-[#1F1F1F] placeholder:text-[#9E9E9E] text-sm outline-none transition-all shadow-inner`}
+                placeholder="Escanear código o usar multiplicador (ej: 3*código + Enter)..."
+                className={`w-full pl-11 pr-28 py-3 bg-white border-2 border-neutral-200 ${theme.primaryRing} rounded-xl text-[#1F1F1F] placeholder:text-[#9E9E9E] text-sm outline-none transition-all shadow-inner`}
               />
-              <div className="absolute inset-y-0 right-1.5 flex items-center">
-                <span className="text-[10px] font-mono uppercase bg-neutral-100 text-neutral-600 px-2 py-1 rounded border border-neutral-200">
-                  Pistola USB
+              <div className="absolute inset-y-0 right-1.5 flex items-center gap-1">
+                <span
+                  className="hidden sm:inline text-[10px] font-mono bg-neutral-100 text-neutral-600 px-2 py-1 rounded border border-neutral-200"
+                  title="Escribí cantidad* y escaneá o ingresá el código"
+                >
+                  ej: 3*código
                 </span>
               </div>
             </form>

@@ -41,31 +41,36 @@ export default async function InventoryPage() {
         }
       })(),
       (async (): Promise<Record<string, unknown>[] | null> => {
-        const primaryProductsRes = await supabase
-          .from("products")
-          .select(
-            "id, name, barcode, category_id, supplier_id, cost_price, sale_price, stock, min_stock, image_url, is_active"
-          )
-          .eq("business_id", business.id)
-          .eq("is_active", true)
-          .order("name", { ascending: true })
-          .limit(1000)
+        const baseColumns =
+          "id, name, barcode, category_id, cost_price, sale_price, stock, min_stock, image_url, is_active"
+        let optionalColumns = ["supplier_id", "sale_unit"]
 
-        if (!primaryProductsRes.error && primaryProductsRes.data) {
-          return primaryProductsRes.data as Record<string, unknown>[]
+        for (let attempt = 0; attempt <= 2; attempt++) {
+          const selectCols = [baseColumns, ...optionalColumns].join(", ")
+          const res = await supabase
+            .from("products")
+            .select(selectCols)
+            .eq("business_id", business.id)
+            .eq("is_active", true)
+            .order("name", { ascending: true })
+            .limit(1000)
+
+          if (!res.error && res.data) {
+            return res.data as unknown as Record<string, unknown>[]
+          }
+
+          const errMsg = res.error?.message || ""
+          const remaining = optionalColumns.filter((col) => !errMsg.includes(col))
+          if (remaining.length === optionalColumns.length) {
+            // Unrelated error or unrecognized column error: fall back to base columns once
+            if (optionalColumns.length === 0) return null
+            optionalColumns = []
+          } else {
+            optionalColumns = remaining
+          }
         }
 
-        // Fallback if supplier_id column is missing on remote DB
-        const fallbackRes = await supabase
-          .from("products")
-          .select(
-            "id, name, barcode, category_id, cost_price, sale_price, stock, min_stock, image_url, is_active"
-          )
-          .eq("business_id", business.id)
-          .eq("is_active", true)
-          .order("name", { ascending: true })
-          .limit(1000)
-        return fallbackRes.data as Record<string, unknown>[] | null
+        return null
       })(),
     ])
 
@@ -75,6 +80,7 @@ export default async function InventoryPage() {
     barcode: p.barcode ? String(p.barcode) : null,
     category_id: p.category_id ? String(p.category_id) : null,
     supplier_id: p.supplier_id ? String(p.supplier_id) : null,
+    sale_unit: p.sale_unit === "kg" ? "kg" : "unit",
     cost_price: Number(p.cost_price),
     sale_price: Number(p.sale_price),
     stock: Number(p.stock),

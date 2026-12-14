@@ -11,6 +11,39 @@ import {
   SpreadsheetProductRow,
 } from "@/lib/validations/product"
 
+const OPTIONAL_PRODUCT_COLUMNS = ["supplier_id", "sale_unit"] as const
+
+async function executeWithOptionalColumnFallback<T>(
+  initialPayload: Record<string, unknown>,
+  runQuery: (
+    payload: Record<string, unknown>
+  ) => Promise<{ data: T; error: { message?: string; code?: string } | null }>
+): Promise<{ data: T; error: { message?: string; code?: string } | null }> {
+  let payload = { ...initialPayload }
+  let result = await runQuery(payload)
+
+  for (
+    let attempt = 0;
+    attempt < OPTIONAL_PRODUCT_COLUMNS.length && result.error;
+    attempt++
+  ) {
+    const errorMessage = result.error.message || ""
+    const missingCols = OPTIONAL_PRODUCT_COLUMNS.filter(
+      (col) => col in payload && errorMessage.includes(col)
+    )
+    if (missingCols.length === 0) break
+
+    const nextPayload = { ...payload }
+    for (const col of missingCols) {
+      delete nextPayload[col]
+    }
+    payload = nextPayload
+    result = await runQuery(payload)
+  }
+
+  return result
+}
+
 export async function createProductAction(input: ProductInput, businessId: string) {
   const parsed = productSchema.safeParse(input)
   if (!parsed.success) {
@@ -31,6 +64,7 @@ export async function createProductAction(input: ProductInput, businessId: strin
     barcode,
     category_id: parsed.data.category_id || null,
     supplier_id: parsed.data.supplier_id || null,
+    sale_unit: parsed.data.sale_unit || "unit",
     cost_price: parsed.data.cost_price,
     sale_price: parsed.data.sale_price,
     stock: parsed.data.stock,
@@ -51,32 +85,20 @@ export async function createProductAction(input: ProductInput, businessId: strin
 
     if (existingInactive) {
       // Reactivate and update with new details
-      let { data, error } = await supabase
-        .from("products")
-        .update({
-          ...productData,
-          is_active: true,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", existingInactive.id)
-        .select()
-        .single()
-
-      if (error?.message?.includes("supplier_id")) {
-        const { supplier_id: _omitted, ...fallbackData } = productData
-        const retry = await supabase
-          .from("products")
-          .update({
-            ...fallbackData,
-            is_active: true,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", existingInactive.id)
-          .select()
-          .single()
-        data = retry.data
-        error = retry.error
-      }
+      const { data, error } = await executeWithOptionalColumnFallback(
+        productData,
+        async (payload) =>
+          supabase
+            .from("products")
+            .update({
+              ...payload,
+              is_active: true,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", existingInactive.id)
+            .select()
+            .single()
+      )
 
       if (error) {
         return { error: error.message || "Error al reactivar el producto" }
@@ -88,22 +110,15 @@ export async function createProductAction(input: ProductInput, businessId: strin
     }
   }
 
-  let { data, error } = await supabase
-    .from("products")
-    .insert(productData)
-    .select()
-    .single()
-
-  if (error?.message?.includes("supplier_id")) {
-    const { supplier_id: _omitted, ...fallbackData } = productData
-    const retry = await supabase
-      .from("products")
-      .insert(fallbackData)
-      .select()
-      .single()
-    data = retry.data
-    error = retry.error
-  }
+  const { data, error } = await executeWithOptionalColumnFallback(
+    productData,
+    async (payload) =>
+      supabase
+        .from("products")
+        .insert(payload)
+        .select()
+        .single()
+  )
 
   if (error) {
     if (error.code === "23505") {
@@ -138,6 +153,7 @@ export async function updateProductAction(
     barcode: parsed.data.barcode || null,
     category_id: parsed.data.category_id || null,
     supplier_id: parsed.data.supplier_id || null,
+    sale_unit: parsed.data.sale_unit || "unit",
     cost_price: parsed.data.cost_price,
     sale_price: parsed.data.sale_price,
     stock: parsed.data.stock,
@@ -147,26 +163,17 @@ export async function updateProductAction(
     updated_at: new Date().toISOString(),
   }
 
-  let { data, error } = await supabase
-    .from("products")
-    .update(updateData)
-    .eq("id", productId)
-    .eq("business_id", businessId)
-    .select()
-    .single()
-
-  if (error?.message?.includes("supplier_id")) {
-    const { supplier_id: _omitted, ...fallbackData } = updateData
-    const retry = await supabase
-      .from("products")
-      .update(fallbackData)
-      .eq("id", productId)
-      .eq("business_id", businessId)
-      .select()
-      .single()
-    data = retry.data
-    error = retry.error
-  }
+  const { data, error } = await executeWithOptionalColumnFallback(
+    updateData,
+    async (payload) =>
+      supabase
+        .from("products")
+        .update(payload)
+        .eq("id", productId)
+        .eq("business_id", businessId)
+        .select()
+        .single()
+  )
 
   if (error) {
     if (error.code === "23505") {

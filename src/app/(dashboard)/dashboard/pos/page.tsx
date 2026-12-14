@@ -15,7 +15,7 @@ export default async function PosPage() {
   // Fetch categories, active products, and active customers in parallel
   const [
     { data: rawCategories },
-    { data: rawProducts },
+    rawProducts,
     rawCustomers,
   ] = await Promise.all([
     supabase
@@ -24,13 +24,29 @@ export default async function PosPage() {
       .eq("business_id", business.id)
       .order("name", { ascending: true })
       .limit(500),
-    supabase
-      .from("products")
-      .select("id, name, barcode, sale_price, cost_price, stock, category_id")
-      .eq("business_id", business.id)
-      .eq("is_active", true)
-      .order("name", { ascending: true })
-      .limit(1000),
+    (async (): Promise<Record<string, unknown>[] | null> => {
+      const primaryRes = await supabase
+        .from("products")
+        .select("id, name, barcode, sale_price, cost_price, stock, category_id, sale_unit")
+        .eq("business_id", business.id)
+        .eq("is_active", true)
+        .order("name", { ascending: true })
+        .limit(1000)
+
+      if (!primaryRes.error && primaryRes.data) {
+        return primaryRes.data as unknown as Record<string, unknown>[]
+      }
+
+      // Fallback if sale_unit column is not yet migrated on remote DB
+      const fallbackRes = await supabase
+        .from("products")
+        .select("id, name, barcode, sale_price, cost_price, stock, category_id")
+        .eq("business_id", business.id)
+        .eq("is_active", true)
+        .order("name", { ascending: true })
+        .limit(1000)
+      return fallbackRes.data as unknown as Record<string, unknown>[] | null
+    })(),
     (async () => {
       try {
         const { data } = await supabase
@@ -90,13 +106,14 @@ export default async function PosPage() {
   )
 
   const products: ProductItem[] = (rawProducts || []).map((p) => ({
-    id: p.id,
-    name: p.name,
-    barcode: p.barcode,
+    id: String(p.id),
+    name: String(p.name),
+    barcode: p.barcode ? String(p.barcode) : null,
     sale_price: Number(p.sale_price),
     cost_price: Number(p.cost_price),
     stock: Number(p.stock),
-    category_id: p.category_id,
+    category_id: p.category_id ? String(p.category_id) : null,
+    sale_unit: p.sale_unit === "kg" ? "kg" : "unit",
   }))
 
   const categories: CategoryItem[] = (rawCategories || []).map((c) => ({

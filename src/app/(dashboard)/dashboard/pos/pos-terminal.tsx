@@ -35,8 +35,27 @@ import {
   MessageSquare,
   Clock,
   UtensilsCrossed,
+  Scale,
 } from "lucide-react"
 import { getBusinessTheme } from "@/lib/theme/business-theme"
+
+function roundCurrency(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100
+}
+
+function roundQuantity(value: number): number {
+  return Number(value.toFixed(3))
+}
+
+function formatWeightedQuantity(qtyKg: number): string {
+  if (qtyKg < 1) {
+    return `${Math.round(qtyKg * 1000)} g`
+  }
+  return `${qtyKg.toLocaleString("es-AR", {
+    minimumFractionDigits: 3,
+    maximumFractionDigits: 3,
+  })} kg`
+}
 
 export interface ProductItem {
   id: string
@@ -47,6 +66,7 @@ export interface ProductItem {
   stock: number
   category_id: string | null
   category_name?: string
+  sale_unit?: "unit" | "kg"
 }
 
 export interface CategoryItem {
@@ -65,6 +85,7 @@ export interface CustomerPosItem {
 
 interface CartItem extends CartItemPayload {
   maxStock: number
+  sale_unit?: "unit" | "kg"
 }
 
 interface PosTerminalProps {
@@ -100,6 +121,14 @@ export function PosTerminal({
   const [discountType, setDiscountType] = useState<"percentage" | "fixed">("percentage")
   const [discountValue, setDiscountValue] = useState<number>(0)
   const [showDiscountModal, setShowDiscountModal] = useState(false)
+
+  // Weighted product scale modal
+  const [weightModalProduct, setWeightModalProduct] = useState<ProductItem | null>(null)
+  const [weightMode, setWeightMode] = useState<"amount" | "weight">("amount")
+  const [weightInputValue, setWeightInputValue] = useState<string>("")
+  const [weightUnit, setWeightUnit] = useState<"g" | "kg">("g")
+  const [weightModalError, setWeightModalError] = useState<string | null>(null)
+  const weightInputRef = useRef<HTMLInputElement>(null)
 
   // Checkout modal
   const [checkoutOpen, setCheckoutOpen] = useState(false)
@@ -153,9 +182,34 @@ export function PosTerminal({
     return matchesCategory && matchesSearch
   })
 
+  // Auto-focus scale modal input whenever modal opens or mode/unit changes
+  useEffect(() => {
+    if (!weightModalProduct) return
+    const timer = setTimeout(() => {
+      weightInputRef.current?.focus()
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [weightModalProduct, weightMode, weightUnit])
+
+  const openWeightModal = (product: ProductItem) => {
+    setWeightModalProduct(product)
+    setWeightMode("amount")
+    setWeightInputValue("")
+    setWeightUnit("g")
+    setWeightModalError(null)
+  }
+
+  const handleCatalogProductClick = (product: ProductItem) => {
+    if (product.sale_unit === "kg") {
+      openWeightModal(product)
+      return
+    }
+    addToCart(product)
+  }
+
   // Cart operations
   const addToCart = (product: ProductItem, quantityToAdd = 1) => {
-    const safeQty = Number(quantityToAdd.toFixed(2))
+    const safeQty = roundQuantity(quantityToAdd)
     if (!Number.isFinite(safeQty) || safeQty <= 0) return
 
     setCart((prev) => {
@@ -163,7 +217,7 @@ export function PosTerminal({
       if (existing) {
         return prev.map((item) =>
           item.product_id === product.id
-            ? { ...item, quantity: Number((item.quantity + safeQty).toFixed(2)) }
+            ? { ...item, quantity: roundQuantity(item.quantity + safeQty) }
             : item
         )
       }
@@ -177,6 +231,7 @@ export function PosTerminal({
           unit_cost: Number(product.cost_price),
           quantity: safeQty,
           maxStock: Number(product.stock),
+          sale_unit: product.sale_unit === "kg" ? "kg" : "unit",
         },
       ]
     })
@@ -188,7 +243,7 @@ export function PosTerminal({
       prev
         .map((item) => {
           if (item.product_id === productId) {
-            const newQty = item.quantity + delta
+            const newQty = roundQuantity(item.quantity + delta)
             return newQty > 0 ? { ...item, quantity: newQty } : null
           }
           return item
@@ -239,6 +294,7 @@ export function PosTerminal({
     if (!trimmed) return false
 
     let quantity = 1
+    let hasMultiplier = false
     let lookupCode = trimmed
 
     const multiplierMatch = trimmed.match(/^(\d+(?:[.,]\d+)?)\s*\*\s*(.+)$/)
@@ -250,7 +306,8 @@ export function PosTerminal({
         playBeepSound(false)
         return false
       }
-      quantity = Number(parsedQty.toFixed(2))
+      quantity = roundQuantity(parsedQty)
+      hasMultiplier = true
       lookupCode = multiplierMatch[2].trim()
     }
 
@@ -265,6 +322,13 @@ export function PosTerminal({
     )
 
     if (matched) {
+      if (matched.sale_unit === "kg" && !hasMultiplier) {
+        openWeightModal(matched)
+        setBarcodeInput("")
+        setBarcodeAlert(null)
+        playBeepSound(true)
+        return true
+      }
       addToCart(matched, quantity)
       setBarcodeInput("")
       setBarcodeAlert(null)
@@ -330,14 +394,56 @@ export function PosTerminal({
   }
 
   // Financial calculations
-  const subtotal = cart.reduce((acc, item) => acc + item.quantity * item.unit_price, 0)
-  const discountAmount =
+  const subtotal = roundCurrency(
+    cart.reduce((acc, item) => acc + roundCurrency(item.quantity * item.unit_price), 0)
+  )
+  const discountAmount = roundCurrency(
     discountType === "percentage"
       ? (subtotal * Math.min(100, Math.max(0, discountValue))) / 100
       : Math.min(subtotal, Math.max(0, discountValue))
+  )
 
-  const total = Math.max(0, subtotal - discountAmount)
-  const changeDue = paymentMethod === "cash" ? Math.max(0, amountTendered - total) : 0
+  const total = roundCurrency(Math.max(0, subtotal - discountAmount))
+  const changeDue =
+    paymentMethod === "cash" ? roundCurrency(Math.max(0, amountTendered - total)) : 0
+
+  // Scale modal live calculations
+  const parsedWeightInput = parseFloat(weightInputValue.replace(",", "."))
+  const scaleUnitPrice = weightModalProduct ? Number(weightModalProduct.sale_price) : 0
+  const scaleComputedQtyKg = (() => {
+    if (!weightModalProduct || !Number.isFinite(parsedWeightInput) || parsedWeightInput <= 0) {
+      return 0
+    }
+    if (weightMode === "amount") {
+      if (scaleUnitPrice <= 0) return 0
+      return roundQuantity(parsedWeightInput / scaleUnitPrice)
+    }
+    return roundQuantity(weightUnit === "g" ? parsedWeightInput / 1000 : parsedWeightInput)
+  })()
+  const scaleComputedPrice =
+    scaleComputedQtyKg > 0 && scaleUnitPrice > 0
+      ? roundCurrency(scaleComputedQtyKg * scaleUnitPrice)
+      : 0
+
+  const handleWeightModalSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!weightModalProduct) return
+    if (scaleUnitPrice <= 0) {
+      setWeightModalError("Este producto no tiene un precio por kg válido.")
+      return
+    }
+    if (!Number.isFinite(scaleComputedQtyKg) || scaleComputedQtyKg <= 0) {
+      setWeightModalError(
+        weightMode === "amount"
+          ? "Ingresá un importe válido mayor a cero."
+          : "Ingresá un peso válido mayor a cero."
+      )
+      return
+    }
+    addToCart(weightModalProduct, scaleComputedQtyKg)
+    setWeightModalProduct(null)
+    setWeightModalError(null)
+  }
 
   const handleOpenCheckout = () => {
     setAmountTendered(total)
@@ -391,7 +497,7 @@ export function PosTerminal({
       setProducts((prev) =>
         prev.map((p) => {
           const sold = soldById.get(p.id)
-          return sold ? { ...p, stock: Number((p.stock - sold).toFixed(2)) } : p
+          return sold ? { ...p, stock: roundQuantity(p.stock - sold) } : p
         })
       )
 
@@ -558,37 +664,59 @@ export function PosTerminal({
             <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
               {filteredProducts.map((p) => {
                 const inCart = cart.find((item) => item.product_id === p.id)
+                const isWeighted = p.sale_unit === "kg"
                 return (
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => addToCart(p)}
+                    onClick={() => handleCatalogProductClick(p)}
                     className={`group relative p-3.5 rounded-2xl bg-white border border-neutral-200 hover:${theme.primaryBorder} hover:shadow-md text-left transition-all flex flex-col justify-between shadow-sm cursor-pointer`}
                   >
                     {inCart && (
-                      <span className={`absolute -top-2 -right-2 w-6 h-6 rounded-full ${theme.primaryBg} text-white font-extrabold text-xs flex items-center justify-center shadow-lg ${theme.shadow}`}>
-                        {inCart.quantity}
+                      <span
+                        className={`absolute -top-2 -right-2 min-w-6 h-6 px-1.5 rounded-full ${theme.primaryBg} text-white font-extrabold text-xs flex items-center justify-center shadow-lg ${theme.shadow}`}
+                      >
+                        {inCart.sale_unit === "kg"
+                          ? inCart.quantity < 1
+                            ? `${Math.round(inCart.quantity * 1000)}g`
+                            : `${Number(inCart.quantity.toFixed(2))}kg`
+                          : inCart.quantity}
                       </span>
                     )}
 
                     <div>
-                      <div className="flex items-center justify-between text-[11px] text-neutral-400 mb-1.5">
-                        <span className="font-mono bg-neutral-100 text-neutral-600 px-1.5 py-0.5 rounded text-[10px]">
+                      <div className="flex items-center justify-between text-[11px] text-neutral-400 mb-1.5 gap-1">
+                        <span className="font-mono bg-neutral-100 text-neutral-600 px-1.5 py-0.5 rounded text-[10px] truncate">
                           {p.barcode || "Sin código"}
                         </span>
-                        <span className="text-emerald-500 font-semibold">Stock: {p.stock}</span>
+                        <span className="text-emerald-500 font-semibold shrink-0">
+                          Stock: {p.stock}
+                          {isWeighted ? " kg" : ""}
+                        </span>
                       </div>
                       <h4 className={`text-sm font-semibold text-[#1F1F1F] group-hover:${theme.primaryText} line-clamp-2 transition-colors`}>
                         {p.name}
                       </h4>
                     </div>
 
-                    <div className="mt-3 pt-2 border-t border-neutral-100 flex items-center justify-between">
-                      <span className={`text-base font-extrabold ${theme.primaryText}`}>
-                        ${Number(p.sale_price).toLocaleString("es-AR")}
-                      </span>
-                      <span className={`w-6 h-6 rounded-lg bg-neutral-100 group-hover:${theme.primaryBg} group-hover:text-white text-neutral-700 flex items-center justify-center text-xs transition-colors`}>
-                        <Plus className="w-3.5 h-3.5" />
+                    <div className="mt-3 pt-2 border-t border-neutral-100 flex items-center justify-between gap-1">
+                      <div className="flex items-baseline gap-1 min-w-0">
+                        <span className={`text-base font-extrabold ${theme.primaryText}`}>
+                          ${Number(p.sale_price).toLocaleString("es-AR")}
+                        </span>
+                        {isWeighted && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold shrink-0">
+                            <Scale className="w-2.5 h-2.5" />
+                            / kg
+                          </span>
+                        )}
+                      </div>
+                      <span className={`w-6 h-6 rounded-lg bg-neutral-100 group-hover:${theme.primaryBg} group-hover:text-white text-neutral-700 flex items-center justify-center text-xs transition-colors shrink-0`}>
+                        {isWeighted ? (
+                          <Scale className="w-3.5 h-3.5" />
+                        ) : (
+                          <Plus className="w-3.5 h-3.5" />
+                        )}
                       </span>
                     </div>
                   </button>
@@ -607,7 +735,7 @@ export function PosTerminal({
             <ShoppingBag className={`w-5 h-5 ${theme.primaryText}`} />
             <h3 className="font-bold text-[#1F1F1F] text-base">Carrito de Venta</h3>
             <span className="text-xs font-mono bg-neutral-100 text-neutral-600 px-2 py-0.5 rounded-full">
-              {cart.reduce((acc, i) => acc + i.quantity, 0)} ítems
+              {cart.reduce((acc, i) => acc + (i.sale_unit === "kg" ? 1 : i.quantity), 0)} ítems
             </span>
           </div>
           {cart.length > 0 && (
@@ -632,56 +760,67 @@ export function PosTerminal({
               </p>
             </div>
           ) : (
-            cart.map((item) => (
-              <div
-                key={item.product_id}
-                className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between gap-3 text-sm"
-              >
-                <div className="min-w-0 flex-1">
-                  <h5 className="font-medium text-[#1F1F1F] truncate text-xs" title={item.product_name}>
-                    {item.product_name}
-                  </h5>
-                  <div className="text-[11px] text-neutral-400 mt-0.5">
-                    ${item.unit_price.toLocaleString("es-AR")} c/u
+            cart.map((item) => {
+              const isWeighted = item.sale_unit === "kg"
+              const stepDelta = isWeighted ? 0.1 : 1
+              const lineTotal = roundCurrency(item.quantity * item.unit_price)
+              return (
+                <div
+                  key={item.product_id}
+                  className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between gap-3 text-sm"
+                >
+                  <div className="min-w-0 flex-1">
+                    <h5 className="font-medium text-[#1F1F1F] truncate text-xs" title={item.product_name}>
+                      {item.product_name}
+                    </h5>
+                    <div className="text-[11px] text-neutral-400 mt-0.5">
+                      ${item.unit_price.toLocaleString("es-AR")} {isWeighted ? "/ kg" : "c/u"}
+                    </div>
+                  </div>
+
+                  {/* Quantity Stepper */}
+                  <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-neutral-200 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => updateQuantity(item.product_id, -stepDelta)}
+                      title={isWeighted ? "Restar 100 g" : "Restar 1"}
+                      className="p-1 rounded text-neutral-500 hover:text-[#1F1F1F] hover:bg-neutral-100"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <span
+                      className={`${
+                        isWeighted ? "min-w-[4.25rem] px-1" : "w-6"
+                      } text-center font-bold text-xs text-[#1F1F1F] whitespace-nowrap`}
+                    >
+                      {isWeighted ? formatWeightedQuantity(item.quantity) : item.quantity}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => updateQuantity(item.product_id, stepDelta)}
+                      title={isWeighted ? "Sumar 100 g" : "Sumar 1"}
+                      className="p-1 rounded text-neutral-500 hover:text-[#1F1F1F] hover:bg-neutral-100"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Line Total & Delete */}
+                  <div className="text-right shrink-0">
+                    <div className="font-bold text-[#1F1F1F] text-xs">
+                      ${lineTotal.toLocaleString("es-AR")}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeFromCart(item.product_id)}
+                      className="text-neutral-400 hover:text-red-400 p-0.5 mt-0.5"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
-
-                {/* Quantity Stepper */}
-                <div className="flex items-center gap-1.5 bg-white p-1 rounded-lg border border-neutral-200">
-                  <button
-                    type="button"
-                    onClick={() => updateQuantity(item.product_id, -1)}
-                    className="p-1 rounded text-neutral-500 hover:text-[#1F1F1F] hover:bg-neutral-100"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="w-6 text-center font-bold text-xs text-[#1F1F1F]">
-                    {item.quantity}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => updateQuantity(item.product_id, 1)}
-                    className="p-1 rounded text-neutral-500 hover:text-[#1F1F1F] hover:bg-neutral-100"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                {/* Line Total & Delete */}
-                <div className="text-right shrink-0">
-                  <div className="font-bold text-[#1F1F1F] text-xs">
-                    ${(item.quantity * item.unit_price).toLocaleString("es-AR")}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => removeFromCart(item.product_id)}
-                    className="text-neutral-400 hover:text-red-400 p-0.5 mt-0.5"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))
+              )
+            })
           )}
         </div>
 
@@ -1275,10 +1414,13 @@ export function PosTerminal({
                 {completedSale.items.map((item) => (
                   <div key={item.product_id} className="flex justify-between text-neutral-700">
                     <span className="truncate pr-2 font-medium">
-                      {item.quantity}x {item.product_name}
+                      {item.sale_unit === "kg"
+                        ? formatWeightedQuantity(item.quantity)
+                        : `${item.quantity}x`}{" "}
+                      {item.product_name}
                     </span>
                     <span className="font-mono font-semibold shrink-0">
-                      ${(item.quantity * item.unit_price).toLocaleString("es-AR")}
+                      ${roundCurrency(item.quantity * item.unit_price).toLocaleString("es-AR")}
                     </span>
                   </div>
                 ))}
@@ -1326,6 +1468,257 @@ export function PosTerminal({
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* MODAL 4: Scale / Weighted Product Modal */}
+      {weightModalProduct && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setWeightModalProduct(null)
+              setWeightModalError(null)
+            }
+          }}
+        >
+          <form
+            onSubmit={handleWeightModalSubmit}
+            className="w-full max-w-md bg-white border border-neutral-200 rounded-3xl p-6 shadow-2xl text-[#1F1F1F] space-y-4 animate-fadeIn"
+          >
+            <div className="flex items-start justify-between border-b border-neutral-100 pb-3 gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
+                  <Scale className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="font-extrabold text-[#1F1F1F] text-base truncate">
+                    {weightModalProduct.name}
+                  </h4>
+                  <p className="text-xs text-neutral-500 font-semibold">
+                    ${Number(weightModalProduct.sale_price).toLocaleString("es-AR")} / kg
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setWeightModalProduct(null)
+                  setWeightModalError(null)
+                }}
+                className="text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 p-1 rounded-lg transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {weightModalError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{weightModalError}</span>
+              </div>
+            )}
+
+            {/* Mode Tabs */}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setWeightMode("amount")
+                  setWeightInputValue("")
+                  setWeightModalError(null)
+                }}
+                className={`py-2.5 px-3 rounded-xl font-bold text-xs border transition-all cursor-pointer ${
+                  weightMode === "amount"
+                    ? `${theme.badgeBg} text-[#1F1F1F] ${theme.primaryBorder} ring-1 ${theme.primaryRing}`
+                    : "bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-50"
+                }`}
+              >
+                Por importe ($)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setWeightMode("weight")
+                  setWeightInputValue("")
+                  setWeightModalError(null)
+                }}
+                className={`py-2.5 px-3 rounded-xl font-bold text-xs border transition-all cursor-pointer ${
+                  weightMode === "weight"
+                    ? `${theme.badgeBg} text-[#1F1F1F] ${theme.primaryBorder} ring-1 ${theme.primaryRing}`
+                    : "bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-50"
+                }`}
+              >
+                Por peso (g / kg)
+              </button>
+            </div>
+
+            {weightMode === "amount" ? (
+              <div className="space-y-3">
+                <div>
+                  <label className="text-xs font-semibold text-neutral-600 mb-1.5 block">
+                    Importe a vender ($)
+                  </label>
+                  <input
+                    ref={weightInputRef}
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={weightInputValue}
+                    onChange={(e) => {
+                      setWeightInputValue(e.target.value)
+                      setWeightModalError(null)
+                    }}
+                    placeholder="Ej. 1000"
+                    className="w-full p-3 bg-neutral-50 border border-neutral-200 focus:bg-white focus:border-[#FE9820] rounded-xl text-[#1F1F1F] font-black text-2xl font-mono outline-none transition-all"
+                  />
+                </div>
+
+                {/* Quick Amount Presets */}
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[500, 1000, 2000, 5000].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setWeightInputValue(String(preset))
+                        setWeightModalError(null)
+                      }}
+                      className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                        weightInputValue === String(preset)
+                          ? `${theme.primaryBg} text-white ${theme.primaryBorder}`
+                          : "bg-neutral-50 text-neutral-700 border-neutral-200 hover:border-neutral-300"
+                      }`}
+                    >
+                      ${preset.toLocaleString("es-AR")}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-semibold text-neutral-600">
+                      Peso ({weightUnit === "g" ? "gramos" : "kilogramos"})
+                    </label>
+                    <div className="inline-flex rounded-lg border border-neutral-200 bg-neutral-50 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWeightUnit("g")
+                          setWeightModalError(null)
+                        }}
+                        className={`px-2.5 py-0.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                          weightUnit === "g"
+                            ? `${theme.primaryBg} text-white`
+                            : "text-neutral-600 hover:text-[#1F1F1F]"
+                        }`}
+                      >
+                        g
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWeightUnit("kg")
+                          setWeightModalError(null)
+                        }}
+                        className={`px-2.5 py-0.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                          weightUnit === "kg"
+                            ? `${theme.primaryBg} text-white`
+                            : "text-neutral-600 hover:text-[#1F1F1F]"
+                        }`}
+                      >
+                        kg
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    ref={weightInputRef}
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={weightInputValue}
+                    onChange={(e) => {
+                      setWeightInputValue(e.target.value)
+                      setWeightModalError(null)
+                    }}
+                    placeholder={weightUnit === "g" ? "Ej. 250" : "Ej. 1.25"}
+                    className="w-full p-3 bg-neutral-50 border border-neutral-200 focus:bg-white focus:border-[#FE9820] rounded-xl text-[#1F1F1F] font-black text-2xl font-mono outline-none transition-all"
+                  />
+                </div>
+
+                {/* Quick Weight Presets */}
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[
+                    { label: "100g", unit: "g" as const, value: "100" },
+                    { label: "250g", unit: "g" as const, value: "250" },
+                    { label: "500g", unit: "g" as const, value: "500" },
+                    { label: "1kg", unit: "kg" as const, value: "1" },
+                  ].map((preset) => {
+                    const isActive =
+                      weightUnit === preset.unit && weightInputValue === preset.value
+                    return (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => {
+                          setWeightUnit(preset.unit)
+                          setWeightInputValue(preset.value)
+                          setWeightModalError(null)
+                        }}
+                        className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                          isActive
+                            ? `${theme.primaryBg} text-white ${theme.primaryBorder}`
+                            : "bg-neutral-50 text-neutral-700 border-neutral-200 hover:border-neutral-300"
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Live Calculation Summary */}
+            <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-semibold text-neutral-500">Peso calculado</p>
+                <p className="text-base font-black text-[#1F1F1F] font-mono">
+                  {scaleComputedQtyKg > 0 ? formatWeightedQuantity(scaleComputedQtyKg) : "—"}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[11px] font-semibold text-neutral-500">Importe final</p>
+                <p className={`text-xl font-black font-mono ${theme.primaryText}`}>
+                  {scaleComputedPrice > 0
+                    ? `$${scaleComputedPrice.toLocaleString("es-AR")}`
+                    : "$0"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setWeightModalProduct(null)
+                  setWeightModalError(null)
+                }}
+                className="flex-1 py-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-bold text-xs transition-colors cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={scaleComputedQtyKg <= 0 || scaleUnitPrice <= 0}
+                className={`flex-1 py-3 rounded-xl ${theme.primaryBg} ${theme.primaryHoverBg} disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold text-xs shadow-md ${theme.shadow} transition-all cursor-pointer`}
+              >
+                Agregar al Carrito
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

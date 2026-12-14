@@ -534,7 +534,7 @@ begin
     if v_qty <= 0 then
       raise exception 'Item quantity must be greater than zero';
     end if;
-    v_subtotal := v_subtotal + (v_qty * v_price);
+    v_subtotal := v_subtotal + round(v_qty * v_price, 2);
   end loop;
 
   v_total := greatest(0.00, v_subtotal - coalesce(p_discount_amount, 0.00));
@@ -568,7 +568,7 @@ begin
     v_cost := coalesce((v_item->>'unit_cost')::numeric, 0.00);
     v_p_name := trim(coalesce(v_item->>'product_name', 'Artículo'));
     v_barcode := nullif(trim(coalesce(v_item->>'barcode', '')), '');
-    v_item_subtotal := v_qty * v_price;
+    v_item_subtotal := round(v_qty * v_price, 2);
 
     -- Decrement stock if product exists in catalog
     if v_product_id is not null then
@@ -739,5 +739,19 @@ $$;
 
 grant execute on function public.delete_own_user_account() to authenticated, service_role;
 
--- 7. Reload PostgREST schema cache
+-- 7. Weighted Products support ('unit' | 'kg') and 3-decimal stock/quantity precision
+alter table public.products
+  add column if not exists sale_unit text not null default 'unit'
+  check (sale_unit in ('unit', 'kg'));
+
+alter table public.products
+  alter column stock type numeric(12, 3);
+
+alter table public.products
+  alter column min_stock type numeric(12, 3);
+
+alter table public.sale_items
+  alter column quantity type numeric(12, 3);
+
+-- 8. Reload PostgREST schema cache
 notify pgrst, 'reload schema';

@@ -21,6 +21,7 @@ import {
   Tag,
   Sparkles,
   Truck,
+  Scale,
 } from "lucide-react"
 import Link from "next/link"
 import {
@@ -41,6 +42,7 @@ export interface ProductRecord {
   barcode: string | null
   category_id: string | null
   supplier_id: string | null
+  sale_unit?: "unit" | "kg"
   cost_price: number
   sale_price: number
   stock: number
@@ -583,11 +585,19 @@ export function InventoryManager({
                       {/* Cost Price */}
                       <td className="py-3.5 px-4 text-right font-mono text-neutral-400">
                         {formatMoney(p.cost_price)}
+                        {p.sale_unit === "kg" && (
+                          <span className="text-[10px] font-sans text-neutral-400 ml-0.5">/ kg</span>
+                        )}
                       </td>
 
                       {/* Sale Price */}
                       <td className="py-3.5 px-4 text-right font-mono font-bold text-[#1F1F1F]">
                         {formatMoney(p.sale_price)}
+                        {p.sale_unit === "kg" && (
+                          <span className="text-[10px] font-sans font-semibold text-neutral-500 ml-0.5">
+                            / kg
+                          </span>
+                        )}
                       </td>
 
                       {/* Margin % */}
@@ -611,7 +621,7 @@ export function InventoryManager({
                         <div className="inline-flex items-center gap-2">
                           <button
                             onClick={() => handleApplyStockAdjustment(p, -1, "shrinkage")}
-                            title="Restar 1 unidad"
+                            title={p.sale_unit === "kg" ? "Restar 1 kg" : "Restar 1 unidad"}
                             className="w-6 h-6 rounded-md bg-neutral-100 hover:bg-neutral-200 text-neutral-700 hover:text-[#1F1F1F] border border-neutral-200 flex items-center justify-center text-xs font-bold transition-colors"
                           >
                             -
@@ -627,6 +637,7 @@ export function InventoryManager({
                             }`}
                           >
                             {p.stock}
+                            {p.sale_unit === "kg" ? " kg" : ""}
                             {isLowStock && (
                               <span className="ml-1 text-[10px] text-red-400">⚠️</span>
                             )}
@@ -634,7 +645,7 @@ export function InventoryManager({
 
                           <button
                             onClick={() => handleApplyStockAdjustment(p, 1, "intake")}
-                            title="Sumar 1 unidad"
+                            title={p.sale_unit === "kg" ? "Sumar 1 kg" : "Sumar 1 unidad"}
                             className="w-6 h-6 rounded-md bg-neutral-100 hover:bg-neutral-200 text-neutral-700 hover:text-[#1F1F1F] border border-neutral-200 flex items-center justify-center text-xs font-bold transition-colors"
                           >
                             +
@@ -643,6 +654,7 @@ export function InventoryManager({
                         {isLowStock && (
                           <p className="text-[10px] text-red-400 mt-0.5">
                             Mín: {p.min_stock}
+                            {p.sale_unit === "kg" ? " kg" : ""}
                           </p>
                         )}
                       </td>
@@ -770,6 +782,9 @@ function ProductFormModal({
   const [barcode, setBarcode] = useState(product?.barcode || "")
   const [categoryId, setCategoryId] = useState(product?.category_id || "")
   const [supplierId, setSupplierId] = useState(product?.supplier_id || "")
+  const [saleUnit, setSaleUnit] = useState<"unit" | "kg">(
+    product?.sale_unit === "kg" ? "kg" : "unit"
+  )
   const [costPrice, setCostPrice] = useState(product?.cost_price?.toString() || "0")
   const [salePrice, setSalePrice] = useState(product?.sale_price?.toString() || "")
   const [stock, setStock] = useState(product?.stock?.toString() || "0")
@@ -805,6 +820,7 @@ function ProductFormModal({
       barcode: barcode.trim() || null,
       category_id: categoryId || null,
       supplier_id: supplierId || null,
+      sale_unit: saleUnit,
       cost_price: numCost,
       sale_price: numSale,
       stock: parseFloat(stock) || 0,
@@ -823,6 +839,7 @@ function ProductFormModal({
             {
               ...product,
               ...payload,
+              sale_unit: saleUnit,
               cost_price: numCost,
               sale_price: numSale,
               stock: payload.stock,
@@ -837,19 +854,23 @@ function ProductFormModal({
         if (res.error) {
           setError(res.error)
         } else if (res.data) {
+          const savedRow = res.data as Record<string, unknown>
           onSaved(
             {
-              id: res.data.id,
-              name: res.data.name,
-              barcode: res.data.barcode,
-              category_id: res.data.category_id,
-              supplier_id: res.data.supplier_id || payload.supplier_id || null,
-              cost_price: Number(res.data.cost_price),
-              sale_price: Number(res.data.sale_price),
-              stock: Number(res.data.stock),
-              min_stock: Number(res.data.min_stock),
-              image_url: res.data.image_url,
-              is_active: res.data.is_active,
+              id: String(savedRow.id),
+              name: String(savedRow.name),
+              barcode: savedRow.barcode ? String(savedRow.barcode) : null,
+              category_id: savedRow.category_id ? String(savedRow.category_id) : null,
+              supplier_id: savedRow.supplier_id
+                ? String(savedRow.supplier_id)
+                : payload.supplier_id || null,
+              sale_unit: savedRow.sale_unit === "kg" ? "kg" : saleUnit,
+              cost_price: Number(savedRow.cost_price),
+              sale_price: Number(savedRow.sale_price),
+              stock: Number(savedRow.stock),
+              min_stock: Number(savedRow.min_stock),
+              image_url: savedRow.image_url ? String(savedRow.image_url) : null,
+              is_active: Boolean(savedRow.is_active),
             },
             true
           )
@@ -993,11 +1014,44 @@ function ProductFormModal({
             </select>
           </div>
 
+          {/* Sale Unit Toggle: Unit vs Weighted (kg) */}
+          <div>
+            <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+              Forma de Venta
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setSaleUnit("unit")}
+                className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  saleUnit === "unit"
+                    ? "bg-[#FE9820]/15 text-[#1F1F1F] border-[#FE9820] ring-1 ring-[#FE9820]"
+                    : "bg-neutral-50 text-neutral-600 border-neutral-200 hover:bg-neutral-100"
+                }`}
+              >
+                <Package className="w-3.5 h-3.5" />
+                <span>Por Unidad</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSaleUnit("kg")}
+                className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  saleUnit === "kg"
+                    ? "bg-[#FE9820]/15 text-[#1F1F1F] border-[#FE9820] ring-1 ring-[#FE9820]"
+                    : "bg-neutral-50 text-neutral-600 border-neutral-200 hover:bg-neutral-100"
+                }`}
+              >
+                <Scale className="w-3.5 h-3.5" />
+                <span>Por Peso (kg)</span>
+              </button>
+            </div>
+          </div>
+
           {/* Pricing Row: Cost & Sale Price */}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-neutral-700 mb-1">
-                Precio de Costo ($)
+                {saleUnit === "kg" ? "Precio de Costo ($ / kg)" : "Precio de Costo ($)"}
               </label>
               <input
                 type="number"
@@ -1012,7 +1066,7 @@ function ProductFormModal({
 
             <div>
               <label className="block text-xs font-medium text-neutral-700 mb-1">
-                Precio de Venta ($) *
+                {saleUnit === "kg" ? "Precio de Venta ($ / kg) *" : "Precio de Venta ($) *"}
               </label>
               <input
                 type="number"
@@ -1044,7 +1098,9 @@ function ProductFormModal({
               </p>
             </div>
             <div className="text-right">
-              <p className="text-neutral-400">Ganancia neta / unidad</p>
+              <p className="text-neutral-400">
+                {saleUnit === "kg" ? "Ganancia neta / kg" : "Ganancia neta / unidad"}
+              </p>
               <p className="font-bold font-mono text-sm text-[#1F1F1F]">
                 ${grossProfit > 0 ? grossProfit.toLocaleString("es-AR") : "0.00"}
               </p>
@@ -1055,7 +1111,7 @@ function ProductFormModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-neutral-700 mb-1">
-                Stock Inicial
+                {saleUnit === "kg" ? "Stock Inicial (kg)" : "Stock Inicial"}
               </label>
               <input
                 type="number"
@@ -1069,7 +1125,7 @@ function ProductFormModal({
 
             <div>
               <label className="block text-xs font-medium text-neutral-700 mb-1">
-                Stock Mínimo (Alerta)
+                {saleUnit === "kg" ? "Stock Mínimo (kg)" : "Stock Mínimo (Alerta)"}
               </label>
               <input
                 type="number"

@@ -38,6 +38,7 @@ export const productSchema = z.object({
     .uuid("Proveedor inválido")
     .nullable()
     .optional(),
+  sale_unit: z.enum(["unit", "kg"]).default("unit"),
   cost_price: z.coerce
     .number()
     .min(0, "El precio de costo no puede ser negativo"),

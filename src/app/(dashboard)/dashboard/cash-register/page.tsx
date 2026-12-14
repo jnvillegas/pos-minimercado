@@ -112,6 +112,7 @@ export default async function CashRegisterPage() {
         businessId={business.id}
         currency={business.currency || "ARS"}
         userEmail={user.email || ""}
+        userRole={role}
       />
     </div>
   )

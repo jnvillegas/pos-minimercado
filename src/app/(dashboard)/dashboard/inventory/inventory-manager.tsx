@@ -1194,8 +1194,12 @@ function ProductFormModal({
   const [saleUnit, setSaleUnit] = useState<"unit" | "kg">(
     product?.sale_unit === "kg" ? "kg" : "unit"
   )
-  const [costPrice, setCostPrice] = useState(product?.cost_price?.toString() || "0")
-  const [salePrice, setSalePrice] = useState(product?.sale_price?.toString() || "")
+  const [costPrice, setCostPrice] = useState(
+    product?.cost_price != null ? String(product.cost_price) : "0"
+  )
+  const [salePrice, setSalePrice] = useState(
+    product?.sale_price != null ? String(product.sale_price) : ""
+  )
   const [wholesalePrice, setWholesalePrice] = useState(
     product?.wholesale_price != null ? product.wholesale_price.toString() : ""
   )
@@ -1210,8 +1214,12 @@ function ProductFormModal({
         product?.pack_label
     )
   )
-  const [stock, setStock] = useState(product?.stock?.toString() || "0")
-  const [minStock, setMinStock] = useState(product?.min_stock?.toString() || "5")
+  const [stock, setStock] = useState(
+    product?.stock != null ? String(product.stock) : "0"
+  )
+  const [minStock, setMinStock] = useState(
+    product?.min_stock != null ? String(product.min_stock) : "5"
+  )
   const [imageUrl, setImageUrl] = useState(product?.image_url || "")
 
   const [loading, setLoading] = useState(false)
@@ -1298,6 +1306,17 @@ function ProductFormModal({
       return
     }
 
+    const parsedStock = stock.trim() === "" ? 0 : parseFloat(stock)
+    const parsedMinStock = minStock.trim() === "" ? 5 : parseFloat(minStock)
+    if (!Number.isFinite(parsedStock) || parsedStock < 0) {
+      setError("El stock no puede ser negativo")
+      return
+    }
+    if (!Number.isFinite(parsedMinStock) || parsedMinStock < 0) {
+      setError("El stock mínimo no puede ser negativo")
+      return
+    }
+
     setLoading(true)
     setError(null)
 
@@ -1314,8 +1333,8 @@ function ProductFormModal({
       wholesale_price: parsedWholesalePrice,
       wholesale_min_qty: parsedWholesaleMinQty,
       pack_label: trimmedPackLabel,
-      stock: parseFloat(stock) || 0,
-      min_stock: parseFloat(minStock) || 5,
+      stock: parsedStock,
+      min_stock: parsedMinStock,
       image_url: imageUrl.trim() || null,
       is_active: true,
     }

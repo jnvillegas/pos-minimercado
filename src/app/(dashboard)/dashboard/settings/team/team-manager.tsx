@@ -83,6 +83,7 @@ export function TeamManager({
   const [emailInput, setEmailInput] = useState("")
   const [roleInput, setRoleInput] = useState<"manager" | "cashier">("cashier")
   const [createdInviteUrl, setCreatedInviteUrl] = useState<string | null>(null)
+  const [inviteModalError, setInviteModalError] = useState<string | null>(null)
   const [copiedToken, setCopiedToken] = useState<string | null>(null)
 
   // Member Details Modal
@@ -149,6 +150,7 @@ export function TeamManager({
     e.preventDefault()
     if (!emailInput.trim()) return
 
+    setInviteModalError(null)
     const effectiveRole: "manager" | "cashier" = canManageAllRoles
       ? roleInput
       : "cashier"
@@ -156,7 +158,7 @@ export function TeamManager({
     startTransition(async () => {
       const res = await createInvitationAction(businessId, emailInput.trim(), effectiveRole)
       if (res.error) {
-        showNotification(res.error, true)
+        setInviteModalError(res.error)
       } else {
         const invite = res.data as InvitationRecord
         const replacedId = res.replacedInviteId
@@ -336,6 +338,7 @@ export function TeamManager({
         <button
           onClick={() => {
             setCreatedInviteUrl(null)
+            setInviteModalError(null)
             setEmailInput("")
             setRoleInput("cashier")
             setIsInviteModalOpen(true)
@@ -635,6 +638,16 @@ export function TeamManager({
               </div>
             ) : (
               <form onSubmit={handleCreateInvite} onKeyDown={handleFormEnterNavigation} className="space-y-4">
+                {inviteModalError && (
+                  <div
+                    role="alert"
+                    className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-start gap-2"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0 text-red-600 mt-0.5" />
+                    <span>{inviteModalError}</span>
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-xs font-semibold text-neutral-700 mb-1">
                     Correo Electrónico del Empleado *
@@ -646,7 +659,10 @@ export function TeamManager({
                       required
                       autoFocus
                       value={emailInput}
-                      onChange={(e) => setEmailInput(e.target.value)}
+                      onChange={(e) => {
+                        setEmailInput(e.target.value)
+                        if (inviteModalError) setInviteModalError(null)
+                      }}
                       placeholder="empleado@gmail.com"
                       className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-neutral-50 border border-neutral-200 text-sm text-[#1F1F1F] placeholder-neutral-500 focus:outline-none focus:border-[#FE9820]"
                     />

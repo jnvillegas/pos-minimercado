@@ -36,8 +36,13 @@ import {
   Clock,
   UtensilsCrossed,
   Scale,
+  Boxes,
 } from "lucide-react"
 import { getBusinessTheme } from "@/lib/theme/business-theme"
+import {
+  resolveEffectiveUnitPrice,
+  formatPackLabel,
+} from "@/lib/utils/wholesale-pricing"
 
 function roundCurrency(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
@@ -63,6 +68,9 @@ export interface ProductItem {
   barcode: string | null
   sale_price: number
   cost_price: number
+  wholesale_price?: number | null
+  wholesale_min_qty?: number | null
+  pack_label?: string | null
   stock: number
   category_id: string | null
   category_name?: string
@@ -84,6 +92,11 @@ export interface CustomerPosItem {
 }
 
 interface CartItem extends CartItemPayload {
+  sale_price: number
+  wholesale_price?: number | null
+  wholesale_min_qty?: number | null
+  pack_label?: string | null
+  isWholesaleApplied?: boolean
   maxStock: number
   sale_unit?: "unit" | "kg"
 }
@@ -116,6 +129,10 @@ export function PosTerminal({
   const [barcodeInput, setBarcodeInput] = useState("")
   const [barcodeAlert, setBarcodeAlert] = useState<string | null>(null)
   const [isCameraScannerOpen, setIsCameraScannerOpen] = useState(false)
+
+  // Wholesale pricing mode
+  const [isWholesaleMode, setIsWholesaleMode] = useState(false)
+  const hasWholesaleCatalog = products.some((p) => p.wholesale_price != null)
 
   // Discounts
   const [discountType, setDiscountType] = useState<"percentage" | "fixed">("percentage")
@@ -227,6 +244,10 @@ export function PosTerminal({
           product_id: product.id,
           product_name: product.name,
           barcode: product.barcode,
+          sale_price: Number(product.sale_price),
+          wholesale_price: product.wholesale_price ?? null,
+          wholesale_min_qty: product.wholesale_min_qty ?? null,
+          pack_label: product.pack_label ?? null,
           unit_price: Number(product.sale_price),
           unit_cost: Number(product.cost_price),
           quantity: safeQty,
@@ -258,6 +279,7 @@ export function PosTerminal({
 
   const clearCart = () => {
     setCart([])
+    setIsWholesaleMode(false)
     setDiscountValue(0)
     setBarcodeAlert(null)
     setCheckoutError(null)
@@ -393,9 +415,27 @@ export function PosTerminal({
     processBarcode(barcodeInput)
   }
 
+  // Resolve effective unit prices dynamically (never mutates base retail sale_price)
+  const resolvedCart = cart.map((item) => {
+    const { unitPrice, isWholesaleApplied } = resolveEffectiveUnitPrice(
+      {
+        sale_price: item.sale_price,
+        wholesale_price: item.wholesale_price,
+        wholesale_min_qty: item.wholesale_min_qty,
+      },
+      item.quantity,
+      isWholesaleMode
+    )
+    return {
+      ...item,
+      unit_price: unitPrice,
+      isWholesaleApplied,
+    }
+  })
+
   // Financial calculations
   const subtotal = roundCurrency(
-    cart.reduce((acc, item) => acc + roundCurrency(item.quantity * item.unit_price), 0)
+    resolvedCart.reduce((acc, item) => acc + roundCurrency(item.quantity * item.unit_price), 0)
   )
   const discountAmount = roundCurrency(
     discountType === "percentage"
@@ -409,7 +449,64 @@ export function PosTerminal({
 
   // Scale modal live calculations
   const parsedWeightInput = parseFloat(weightInputValue.replace(",", "."))
-  const scaleUnitPrice = weightModalProduct ? Number(weightModalProduct.sale_price) : 0
+  const existingWeightCartQty = weightModalProduct
+    ? cart.find((item) => item.product_id === weightModalProduct.id)?.quantity ?? 0
+    : 0
+
+  const scalePricing = (() => {
+    if (!weightModalProduct) {
+      return { unitPrice: 0, isWholesaleApplied: false }
+    }
+    const validInput = Number.isFinite(parsedWeightInput) && parsedWeightInput > 0
+
+    if (weightMode === "weight") {
+      const addedKg = validInput
+        ? roundQuantity(weightUnit === "g" ? parsedWeightInput / 1000 : parsedWeightInput)
+        : 0
+      return resolveEffectiveUnitPrice(
+        weightModalProduct,
+        roundQuantity(existingWeightCartQty + addedKg),
+        isWholesaleMode
+      )
+    }
+
+    // "amount" mode: check if cart-wide wholesale or resulting kg at wholesale price meets threshold
+    if (isWholesaleMode) {
+      return resolveEffectiveUnitPrice(weightModalProduct, existingWeightCartQty, true)
+    }
+
+    const wholesalePrice =
+      weightModalProduct.wholesale_price != null
+        ? Number(weightModalProduct.wholesale_price)
+        : null
+    const minQty =
+      weightModalProduct.wholesale_min_qty != null
+        ? Number(weightModalProduct.wholesale_min_qty)
+        : null
+
+    if (
+      validInput &&
+      wholesalePrice != null &&
+      Number.isFinite(wholesalePrice) &&
+      wholesalePrice > 0 &&
+      minQty != null &&
+      Number.isFinite(minQty) &&
+      minQty > 0
+    ) {
+      const qtyAtWholesale = roundQuantity(parsedWeightInput / wholesalePrice)
+      if (roundQuantity(existingWeightCartQty + qtyAtWholesale) >= minQty) {
+        return { unitPrice: wholesalePrice, isWholesaleApplied: true }
+      }
+    }
+
+    return resolveEffectiveUnitPrice(
+      weightModalProduct,
+      existingWeightCartQty,
+      false
+    )
+  })()
+
+  const scaleUnitPrice = scalePricing.unitPrice
   const scaleComputedQtyKg = (() => {
     if (!weightModalProduct || !Number.isFinite(parsedWeightInput) || parsedWeightInput <= 0) {
       return 0
@@ -421,14 +518,18 @@ export function PosTerminal({
     return roundQuantity(weightUnit === "g" ? parsedWeightInput / 1000 : parsedWeightInput)
   })()
   const scaleComputedPrice =
-    scaleComputedQtyKg > 0 && scaleUnitPrice > 0
+    scaleComputedQtyKg > 0 && scaleUnitPrice >= 0
       ? roundCurrency(scaleComputedQtyKg * scaleUnitPrice)
       : 0
 
   const handleWeightModalSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!weightModalProduct) return
-    if (scaleUnitPrice <= 0) {
+    if (weightMode === "amount" && scaleUnitPrice <= 0) {
+      setWeightModalError("Este producto no tiene un precio por kg válido.")
+      return
+    }
+    if (weightMode === "weight" && (!Number.isFinite(scaleUnitPrice) || scaleUnitPrice < 0)) {
       setWeightModalError("Este producto no tiene un precio por kg válido.")
       return
     }
@@ -468,7 +569,7 @@ export function PosTerminal({
     startTransition(async () => {
       const res = await processSaleAction({
         businessId,
-        items: cart.map((item) => ({
+        items: resolvedCart.map((item) => ({
           product_id: item.product_id,
           product_name: item.product_name,
           barcode: item.barcode,
@@ -521,7 +622,7 @@ export function PosTerminal({
         saleId: (res.data as { sale_id: string })?.sale_id || "TICKET-001",
         total,
         changeDue: (res.data as { change_due: number })?.change_due ?? changeDue,
-        items: [...cart],
+        items: [...resolvedCart],
         paymentMethod,
         deliveryStatus: theme.vertical === "food" ? deliveryStatus : "delivered",
         customerName: paymentMethod === "credit" ? selCustomer?.name : undefined,
@@ -665,16 +766,23 @@ export function PosTerminal({
               {filteredProducts.map((p) => {
                 const inCart = cart.find((item) => item.product_id === p.id)
                 const isWeighted = p.sale_unit === "kg"
+                const hasPackQuickAdd =
+                  p.wholesale_price != null &&
+                  p.wholesale_min_qty != null &&
+                  p.wholesale_min_qty > 1 &&
+                  !isWeighted
+                const isLowStockForPack =
+                  hasPackQuickAdd &&
+                  p.wholesale_min_qty != null &&
+                  p.stock < Number(p.wholesale_min_qty)
                 return (
-                  <button
+                  <div
                     key={p.id}
-                    type="button"
-                    onClick={() => handleCatalogProductClick(p)}
-                    className={`group relative p-3.5 rounded-2xl bg-white border border-neutral-200 hover:${theme.primaryBorder} hover:shadow-md text-left transition-all flex flex-col justify-between shadow-sm cursor-pointer`}
+                    className={`group relative rounded-2xl bg-white border border-neutral-200 hover:${theme.primaryBorder} hover:shadow-md transition-all flex flex-col justify-between shadow-sm`}
                   >
                     {inCart && (
                       <span
-                        className={`absolute -top-2 -right-2 min-w-6 h-6 px-1.5 rounded-full ${theme.primaryBg} text-white font-extrabold text-xs flex items-center justify-center shadow-lg ${theme.shadow}`}
+                        className={`absolute -top-2 -right-2 min-w-6 h-6 px-1.5 rounded-full ${theme.primaryBg} text-white font-extrabold text-xs flex items-center justify-center shadow-lg ${theme.shadow} pointer-events-none`}
                       >
                         {inCart.sale_unit === "kg"
                           ? inCart.quantity < 1
@@ -684,42 +792,76 @@ export function PosTerminal({
                       </span>
                     )}
 
-                    <div>
-                      <div className="flex items-center justify-between text-[11px] text-neutral-400 mb-1.5 gap-1">
-                        <span className="font-mono bg-neutral-100 text-neutral-600 px-1.5 py-0.5 rounded text-[10px] truncate">
-                          {p.barcode || "Sin código"}
-                        </span>
-                        <span className="text-emerald-500 font-semibold shrink-0">
-                          Stock: {p.stock}
-                          {isWeighted ? " kg" : ""}
-                        </span>
-                      </div>
-                      <h4 className={`text-sm font-semibold text-[#1E293B] group-hover:${theme.primaryText} line-clamp-2 transition-colors`}>
-                        {p.name}
-                      </h4>
-                    </div>
-
-                    <div className="mt-3 pt-2 border-t border-neutral-100 flex items-center justify-between gap-1">
-                      <div className="flex items-baseline gap-1 min-w-0">
-                        <span className={`text-base font-extrabold ${theme.primaryText}`}>
-                          ${Number(p.sale_price).toLocaleString("es-AR")}
-                        </span>
-                        {isWeighted && (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold shrink-0">
-                            <Scale className="w-2.5 h-2.5" />
-                            / kg
+                    <button
+                      type="button"
+                      onClick={() => handleCatalogProductClick(p)}
+                      className="w-full p-3.5 text-left flex-1 flex flex-col justify-between cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1663A8]"
+                    >
+                      <div className="w-full">
+                        <div className="flex items-center justify-between text-[11px] text-neutral-400 mb-1.5 gap-1">
+                          <span className="font-mono bg-neutral-100 text-neutral-600 px-1.5 py-0.5 rounded text-[10px] truncate">
+                            {p.barcode || "Sin código"}
                           </span>
-                        )}
+                          <span
+                            className={`font-semibold shrink-0 ${
+                              p.stock <= 0 ? "text-amber-600" : "text-emerald-500"
+                            }`}
+                          >
+                            Stock: {p.stock}
+                            {isWeighted ? " kg" : ""}
+                          </span>
+                        </div>
+                        <h4 className={`text-sm font-semibold text-[#1E293B] group-hover:${theme.primaryText} line-clamp-2 transition-colors`}>
+                          {p.name}
+                        </h4>
                       </div>
-                      <span className={`w-6 h-6 rounded-lg bg-neutral-100 group-hover:${theme.primaryBg} group-hover:text-white text-neutral-700 flex items-center justify-center text-xs transition-colors shrink-0`}>
-                        {isWeighted ? (
-                          <Scale className="w-3.5 h-3.5" />
-                        ) : (
-                          <Plus className="w-3.5 h-3.5" />
-                        )}
-                      </span>
-                    </div>
-                  </button>
+
+                      <div className="w-full mt-3 pt-2 border-t border-neutral-100 flex items-center justify-between gap-1">
+                        <div className="flex items-baseline gap-1 min-w-0">
+                          <span className={`text-base font-extrabold ${theme.primaryText}`}>
+                            ${Number(p.sale_price).toLocaleString("es-AR")}
+                          </span>
+                          {isWeighted && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold shrink-0">
+                              <Scale className="w-2.5 h-2.5" />
+                              / kg
+                            </span>
+                          )}
+                        </div>
+                        <span className={`w-6 h-6 rounded-lg bg-neutral-100 group-hover:${theme.primaryBg} group-hover:text-white text-neutral-700 flex items-center justify-center text-xs transition-colors shrink-0`}>
+                          {isWeighted ? (
+                            <Scale className="w-3.5 h-3.5" />
+                          ) : (
+                            <Plus className="w-3.5 h-3.5" />
+                          )}
+                        </span>
+                      </div>
+                    </button>
+
+                    {hasPackQuickAdd && p.wholesale_min_qty != null && (
+                      <div className="px-3.5 pb-3 pt-0">
+                        <button
+                          type="button"
+                          onClick={() => addToCart(p, Number(p.wholesale_min_qty))}
+                          className={`w-full py-1 px-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                            isLowStockForPack
+                              ? "bg-amber-50 hover:bg-amber-100 border-amber-200 text-amber-800"
+                              : "bg-indigo-50 hover:bg-indigo-100 border-indigo-200 text-indigo-700"
+                          }`}
+                          title={
+                            isLowStockForPack
+                              ? `Stock bajo (${p.stock}) — Agregar ${p.wholesale_min_qty} unidades a precio mayorista ($${Number(p.wholesale_price).toLocaleString("es-AR")} c/u)`
+                              : `Agregar ${p.wholesale_min_qty} unidades a precio mayorista ($${Number(p.wholesale_price).toLocaleString("es-AR")} c/u)`
+                          }
+                        >
+                          <Boxes className="w-3 h-3 shrink-0" />
+                          <span className="truncate">
+                            + {formatPackLabel(p.pack_label)} (x{p.wholesale_min_qty})
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 )
               })}
             </div>
@@ -730,28 +872,57 @@ export function PosTerminal({
       {/* RIGHT COLUMN: Interactive Cart & Checkout Panel */}
       <div className="w-full lg:w-96 flex flex-col bg-white border border-neutral-200 rounded-2xl shadow-sm overflow-hidden shrink-0">
         {/* Cart Header */}
-        <div className="p-4 border-b border-neutral-200 flex items-center justify-between bg-neutral-50/80">
-          <div className="flex items-center gap-2">
-            <ShoppingBag className={`w-5 h-5 ${theme.primaryText}`} />
-            <h3 className="font-bold text-[#1E293B] text-base">Carrito de Venta</h3>
-            <span className="text-xs font-mono bg-neutral-100 text-neutral-600 px-2 py-0.5 rounded-full">
-              {cart.reduce((acc, i) => acc + (i.sale_unit === "kg" ? 1 : i.quantity), 0)} ítems
-            </span>
+        <div className="p-4 border-b border-neutral-200 bg-neutral-50/80 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <ShoppingBag className={`w-5 h-5 ${theme.primaryText}`} />
+              <h3 className="font-bold text-[#1E293B] text-base">Carrito de Venta</h3>
+              <span className="text-xs font-mono bg-neutral-100 text-neutral-600 px-2 py-0.5 rounded-full">
+                {cart.reduce((acc, i) => acc + (i.sale_unit === "kg" ? 1 : i.quantity), 0)} ítems
+              </span>
+            </div>
+            {cart.length > 0 && (
+              <button
+                type="button"
+                onClick={clearCart}
+                className="text-xs text-neutral-400 hover:text-red-400 transition-colors cursor-pointer"
+              >
+                Vaciar
+              </button>
+            )}
           </div>
-          {cart.length > 0 && (
+
+          {hasWholesaleCatalog && (
             <button
               type="button"
-              onClick={clearCart}
-              className="text-xs text-neutral-400 hover:text-red-400 transition-colors"
+              onClick={() => setIsWholesaleMode((prev) => !prev)}
+              aria-pressed={isWholesaleMode}
+              className={`w-full px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center justify-between transition-all cursor-pointer ${
+                isWholesaleMode
+                  ? "bg-indigo-600 border-indigo-600 text-white shadow-xs"
+                  : "bg-white border-neutral-200 text-neutral-600 hover:border-indigo-300 hover:text-indigo-700"
+              }`}
             >
-              Vaciar
+              <span className="flex items-center gap-1.5">
+                <Boxes className="w-3.5 h-3.5" />
+                <span>Tarifa Mayorista</span>
+              </span>
+              <span
+                className={`text-[10px] px-1.5 py-0.5 rounded-full font-extrabold uppercase tracking-wide ${
+                  isWholesaleMode
+                    ? "bg-white/20 text-white"
+                    : "bg-neutral-100 text-neutral-500"
+                }`}
+              >
+                {isWholesaleMode ? "Activa" : "Inactiva"}
+              </span>
             </button>
           )}
         </div>
 
         {/* Cart Items List */}
         <div className="flex-1 overflow-y-auto p-3 space-y-2 min-h-[220px] max-h-[420px]">
-          {cart.length === 0 ? (
+          {resolvedCart.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center p-6 text-neutral-500 text-sm">
               <ShoppingBag className="w-10 h-10 mb-2 opacity-30" />
               <p>El carrito está vacío</p>
@@ -760,21 +931,37 @@ export function PosTerminal({
               </p>
             </div>
           ) : (
-            cart.map((item) => {
+            resolvedCart.map((item) => {
               const isWeighted = item.sale_unit === "kg"
               const stepDelta = isWeighted ? 0.1 : 1
               const lineTotal = roundCurrency(item.quantity * item.unit_price)
+              const showRetailStrike =
+                item.isWholesaleApplied && item.unit_price < item.sale_price
               return (
                 <div
                   key={item.product_id}
                   className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between gap-3 text-sm"
                 >
                   <div className="min-w-0 flex-1">
-                    <h5 className="font-medium text-[#1E293B] truncate text-xs" title={item.product_name}>
-                      {item.product_name}
-                    </h5>
-                    <div className="text-[11px] text-neutral-400 mt-0.5">
-                      ${item.unit_price.toLocaleString("es-AR")} {isWeighted ? "/ kg" : "c/u"}
+                    <div className="flex items-center gap-1.5">
+                      <h5 className="font-medium text-[#1E293B] truncate text-xs" title={item.product_name}>
+                        {item.product_name}
+                      </h5>
+                      {item.isWholesaleApplied && (
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
+                          Mayorista
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-neutral-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                      {showRetailStrike && (
+                        <span className="line-through text-neutral-400">
+                          ${item.sale_price.toLocaleString("es-AR")}
+                        </span>
+                      )}
+                      <span className={item.isWholesaleApplied ? "text-indigo-700 font-semibold" : ""}>
+                        ${item.unit_price.toLocaleString("es-AR")} {isWeighted ? "/ kg" : "c/u"}
+                      </span>
                     </div>
                   </div>
 
@@ -1412,13 +1599,20 @@ export function PosTerminal({
               {/* Items Summary */}
               <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 text-left text-xs space-y-2 max-h-36 overflow-y-auto">
                 {completedSale.items.map((item) => (
-                  <div key={item.product_id} className="flex justify-between text-neutral-700">
-                    <span className="truncate pr-2 font-medium">
-                      {item.sale_unit === "kg"
-                        ? formatWeightedQuantity(item.quantity)
-                        : `${item.quantity}x`}{" "}
-                      {item.product_name}
-                    </span>
+                  <div key={item.product_id} className="flex justify-between items-start gap-2 text-neutral-700">
+                    <div className="min-w-0 pr-2">
+                      <span className="truncate block font-medium">
+                        {item.sale_unit === "kg"
+                          ? formatWeightedQuantity(item.quantity)
+                          : `${item.quantity}x`}{" "}
+                        {item.product_name}
+                      </span>
+                      <span className="text-[10px] text-neutral-400">
+                        ${item.unit_price.toLocaleString("es-AR")}{" "}
+                        {item.sale_unit === "kg" ? "/ kg" : "c/u"}
+                        {item.isWholesaleApplied ? " • Mayorista" : ""}
+                      </span>
+                    </div>
                     <span className="font-mono font-semibold shrink-0">
                       ${roundCurrency(item.quantity * item.unit_price).toLocaleString("es-AR")}
                     </span>
@@ -1495,8 +1689,13 @@ export function PosTerminal({
                   <h4 className="font-extrabold text-[#1E293B] text-base truncate">
                     {weightModalProduct.name}
                   </h4>
-                  <p className="text-xs text-neutral-500 font-semibold">
-                    ${Number(weightModalProduct.sale_price).toLocaleString("es-AR")} / kg
+                  <p className="text-xs text-neutral-500 font-semibold flex items-center gap-1.5">
+                    <span>${scaleUnitPrice.toLocaleString("es-AR")} / kg</span>
+                    {scalePricing.isWholesaleApplied && (
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        Mayorista
+                      </span>
+                    )}
                   </p>
                 </div>
               </div>

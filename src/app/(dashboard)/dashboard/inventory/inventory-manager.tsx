@@ -24,6 +24,8 @@ import {
   Truck,
   Scale,
   History,
+  ChevronDown,
+  Boxes,
 } from "lucide-react"
 import Link from "next/link"
 import {
@@ -38,6 +40,7 @@ import {
 import { ProductInput, SpreadsheetProductRow } from "@/lib/validations/product"
 import { getBusinessTheme, BusinessTheme } from "@/lib/theme/business-theme"
 import { handleFormEnterNavigation } from "@/lib/utils/form-keyboard"
+import { formatPackLabel } from "@/lib/utils/wholesale-pricing"
 import {
   barcodesMatch,
   normalizeBarcodeForStorage,
@@ -55,6 +58,9 @@ export interface ProductRecord {
   sale_unit?: "unit" | "kg"
   cost_price: number
   sale_price: number
+  wholesale_price?: number | null
+  wholesale_min_qty?: number | null
+  pack_label?: string | null
   stock: number
   min_stock: number
   image_url: string | null
@@ -739,11 +745,21 @@ export function InventoryManager({
 
                       {/* Sale Price */}
                       <td className="py-3.5 px-4 text-right font-mono font-bold text-[#1E293B]">
-                        {formatMoney(p.sale_price)}
-                        {p.sale_unit === "kg" && (
-                          <span className="text-[10px] font-sans font-semibold text-neutral-500 ml-0.5">
-                            / kg
-                          </span>
+                        <div>
+                          {formatMoney(p.sale_price)}
+                          {p.sale_unit === "kg" && (
+                            <span className="text-[10px] font-sans font-semibold text-neutral-500 ml-0.5">
+                              / kg
+                            </span>
+                          )}
+                        </div>
+                        {p.wholesale_price != null && (
+                          <div className="mt-0.5 flex justify-end">
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-sans font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80">
+                              May: {formatMoney(p.wholesale_price)}
+                              {p.wholesale_min_qty != null ? ` (x${p.wholesale_min_qty})` : ""}
+                            </span>
+                          </div>
                         )}
                       </td>
 
@@ -1084,6 +1100,20 @@ function ProductFormModal({
   )
   const [costPrice, setCostPrice] = useState(product?.cost_price?.toString() || "0")
   const [salePrice, setSalePrice] = useState(product?.sale_price?.toString() || "")
+  const [wholesalePrice, setWholesalePrice] = useState(
+    product?.wholesale_price != null ? product.wholesale_price.toString() : ""
+  )
+  const [wholesaleMinQty, setWholesaleMinQty] = useState(
+    product?.wholesale_min_qty != null ? product.wholesale_min_qty.toString() : ""
+  )
+  const [packLabel, setPackLabel] = useState(product?.pack_label || "")
+  const [showWholesaleSection, setShowWholesaleSection] = useState(
+    Boolean(
+      product?.wholesale_price != null ||
+        product?.wholesale_min_qty != null ||
+        product?.pack_label
+    )
+  )
   const [stock, setStock] = useState(product?.stock?.toString() || "0")
   const [minStock, setMinStock] = useState(product?.min_stock?.toString() || "5")
   const [imageUrl, setImageUrl] = useState(product?.image_url || "")
@@ -1121,6 +1151,20 @@ function ProductFormModal({
   const marginPct = numSale > 0 ? Math.round((grossProfit / numSale) * 100) : 0
   const markupPct = numCost > 0 ? Math.round((grossProfit / numCost) * 100) : 0
 
+  const parsedWholesalePrice =
+    wholesalePrice.trim() !== "" ? parseFloat(wholesalePrice) : null
+  const parsedWholesaleMinQty =
+    wholesaleMinQty.trim() !== "" ? parseFloat(wholesaleMinQty) : null
+  const wholesalePackTotal =
+    parsedWholesalePrice != null &&
+    Number.isFinite(parsedWholesalePrice) &&
+    parsedWholesalePrice >= 0 &&
+    parsedWholesaleMinQty != null &&
+    Number.isFinite(parsedWholesaleMinQty) &&
+    parsedWholesaleMinQty > 0
+      ? Math.round((parsedWholesalePrice * parsedWholesaleMinQty + Number.EPSILON) * 100) / 100
+      : null
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) {
@@ -1139,9 +1183,29 @@ function ProductFormModal({
       setError("El precio de venta debe ser mayor a cero")
       return
     }
+    if (
+      parsedWholesalePrice != null &&
+      (!Number.isFinite(parsedWholesalePrice) || parsedWholesalePrice < 0)
+    ) {
+      setError("El precio mayorista no puede ser negativo")
+      return
+    }
+    if (
+      parsedWholesaleMinQty != null &&
+      (!Number.isFinite(parsedWholesaleMinQty) || parsedWholesaleMinQty <= 0)
+    ) {
+      setError("La cantidad mínima mayorista debe ser mayor a cero")
+      return
+    }
+    if (parsedWholesaleMinQty != null && parsedWholesalePrice == null) {
+      setError("Ingresá un precio mayorista para poder definir una cantidad mínima.")
+      return
+    }
 
     setLoading(true)
     setError(null)
+
+    const trimmedPackLabel = packLabel.trim() || null
 
     const payload: ProductInput = {
       name: normalizeProductNameForDisplay(name),
@@ -1151,6 +1215,9 @@ function ProductFormModal({
       sale_unit: saleUnit,
       cost_price: numCost,
       sale_price: numSale,
+      wholesale_price: parsedWholesalePrice,
+      wholesale_min_qty: parsedWholesaleMinQty,
+      pack_label: trimmedPackLabel,
       stock: parseFloat(stock) || 0,
       min_stock: parseFloat(minStock) || 5,
       image_url: imageUrl.trim() || null,
@@ -1163,16 +1230,49 @@ function ProductFormModal({
         if (res.error) {
           setError(res.error)
         } else {
+          const savedRow = (res.data || {}) as Record<string, unknown>
           onSaved(
             {
               ...product,
               ...payload,
-              sale_unit: saleUnit,
-              cost_price: numCost,
-              sale_price: numSale,
-              stock: payload.stock,
-              min_stock: payload.min_stock,
-              supplier_id: payload.supplier_id || null,
+              name: savedRow.name ? String(savedRow.name) : payload.name,
+              barcode:
+                "barcode" in savedRow
+                  ? savedRow.barcode
+                    ? String(savedRow.barcode)
+                    : null
+                  : payload.barcode || null,
+              category_id:
+                "category_id" in savedRow
+                  ? savedRow.category_id
+                    ? String(savedRow.category_id)
+                    : null
+                  : payload.category_id || null,
+              supplier_id:
+                "supplier_id" in savedRow
+                  ? savedRow.supplier_id
+                    ? String(savedRow.supplier_id)
+                    : null
+                  : null,
+              sale_unit: savedRow.sale_unit === "kg" ? "kg" : "unit",
+              cost_price:
+                savedRow.cost_price != null ? Number(savedRow.cost_price) : numCost,
+              sale_price:
+                savedRow.sale_price != null ? Number(savedRow.sale_price) : numSale,
+              wholesale_price:
+                savedRow.wholesale_price != null ? Number(savedRow.wholesale_price) : null,
+              wholesale_min_qty:
+                savedRow.wholesale_min_qty != null ? Number(savedRow.wholesale_min_qty) : null,
+              pack_label: savedRow.pack_label ? String(savedRow.pack_label) : null,
+              stock: savedRow.stock != null ? Number(savedRow.stock) : payload.stock,
+              min_stock:
+                savedRow.min_stock != null ? Number(savedRow.min_stock) : payload.min_stock,
+              image_url:
+                "image_url" in savedRow
+                  ? savedRow.image_url
+                    ? String(savedRow.image_url)
+                    : null
+                  : payload.image_url || null,
             },
             false
           )
@@ -1189,12 +1289,15 @@ function ProductFormModal({
               name: String(savedRow.name),
               barcode: savedRow.barcode ? String(savedRow.barcode) : null,
               category_id: savedRow.category_id ? String(savedRow.category_id) : null,
-              supplier_id: savedRow.supplier_id
-                ? String(savedRow.supplier_id)
-                : payload.supplier_id || null,
-              sale_unit: savedRow.sale_unit === "kg" ? "kg" : saleUnit,
+              supplier_id: savedRow.supplier_id ? String(savedRow.supplier_id) : null,
+              sale_unit: savedRow.sale_unit === "kg" ? "kg" : "unit",
               cost_price: Number(savedRow.cost_price),
               sale_price: Number(savedRow.sale_price),
+              wholesale_price:
+                savedRow.wholesale_price != null ? Number(savedRow.wholesale_price) : null,
+              wholesale_min_qty:
+                savedRow.wholesale_min_qty != null ? Number(savedRow.wholesale_min_qty) : null,
+              pack_label: savedRow.pack_label ? String(savedRow.pack_label) : null,
               stock: Number(savedRow.stock),
               min_stock: Number(savedRow.min_stock),
               image_url: savedRow.image_url ? String(savedRow.image_url) : null,
@@ -1461,6 +1564,95 @@ function ProductFormModal({
                 ${grossProfit > 0 ? grossProfit.toLocaleString("es-AR") : "0.00"}
               </p>
             </div>
+          </div>
+
+          {/* Optional Wholesale / Pack Pricing Section */}
+          <div className="rounded-xl border border-neutral-200 bg-neutral-50/60 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowWholesaleSection((prev) => !prev)}
+              className="w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-neutral-100/70 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-2">
+                <Boxes className="w-3.5 h-3.5 text-indigo-600" />
+                <span className="text-xs font-semibold text-[#1E293B]">
+                  Precio mayorista / Bulto (opcional)
+                </span>
+                {parsedWholesalePrice != null && Number.isFinite(parsedWholesalePrice) && (
+                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                    ${parsedWholesalePrice.toLocaleString("es-AR")}
+                  </span>
+                )}
+              </div>
+              <ChevronDown
+                className={`w-4 h-4 text-neutral-400 transition-transform ${
+                  showWholesaleSection ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            {showWholesaleSection && (
+              <div className="px-3.5 pb-3.5 pt-2 border-t border-neutral-200/80 space-y-3 bg-white">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-700 mb-1">
+                      {saleUnit === "kg"
+                        ? "Precio Mayorista ($ / kg)"
+                        : "Precio Mayorista ($)"}
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      value={wholesalePrice}
+                      onChange={(e) => setWholesalePrice(e.target.value)}
+                      placeholder="Ej: 400"
+                      className="w-full px-3 py-2 rounded-xl bg-neutral-50 border border-neutral-200 text-sm font-mono text-[#1E293B] placeholder-neutral-400 focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-700 mb-1">
+                      Mínimo mayorista / Unidades por pack
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0.001"
+                      value={wholesaleMinQty}
+                      onChange={(e) => setWholesaleMinQty(e.target.value)}
+                      placeholder="Ej: 10"
+                      className="w-full px-3 py-2 rounded-xl bg-neutral-50 border border-neutral-200 text-sm font-mono text-[#1E293B] placeholder-neutral-400 focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-neutral-700 mb-1">
+                    Nombre de presentación
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={32}
+                    value={packLabel}
+                    onChange={(e) => setPackLabel(e.target.value)}
+                    placeholder="Ej: Pack, Caja, Display, Bulto"
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-50 border border-neutral-200 text-sm text-[#1E293B] placeholder-neutral-400 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+
+                {wholesalePackTotal != null && parsedWholesalePrice != null && parsedWholesaleMinQty != null && (
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-semibold">
+                    <span>
+                      1 {formatPackLabel(packLabel)} (x{parsedWholesaleMinQty}) = $
+                      {wholesalePackTotal.toLocaleString("es-AR")} ($
+                      {parsedWholesalePrice.toLocaleString("es-AR")}{" "}
+                      {saleUnit === "kg" ? "/ kg" : "c/u"})
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Stock & Minimum Stock */}

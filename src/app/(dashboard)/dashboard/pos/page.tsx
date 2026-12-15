@@ -25,27 +25,41 @@ export default async function PosPage() {
       .order("name", { ascending: true })
       .limit(500),
     (async (): Promise<Record<string, unknown>[] | null> => {
-      const primaryRes = await supabase
-        .from("products")
-        .select("id, name, barcode, sale_price, cost_price, stock, category_id, sale_unit")
-        .eq("business_id", business.id)
-        .eq("is_active", true)
-        .order("name", { ascending: true })
-        .limit(1000)
+      const baseColumns =
+        "id, name, barcode, sale_price, cost_price, stock, category_id"
+      let optionalColumns = [
+        "sale_unit",
+        "wholesale_price",
+        "wholesale_min_qty",
+        "pack_label",
+      ]
+      const maxAttempts = optionalColumns.length + 1
 
-      if (!primaryRes.error && primaryRes.data) {
-        return primaryRes.data as unknown as Record<string, unknown>[]
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const selectCols = [baseColumns, ...optionalColumns].join(", ")
+        const res = await supabase
+          .from("products")
+          .select(selectCols)
+          .eq("business_id", business.id)
+          .eq("is_active", true)
+          .order("name", { ascending: true })
+          .limit(1000)
+
+        if (!res.error && res.data) {
+          return res.data as unknown as Record<string, unknown>[]
+        }
+
+        const errMsg = res.error?.message || ""
+        const remaining = optionalColumns.filter((col) => !errMsg.includes(col))
+        if (remaining.length === optionalColumns.length) {
+          if (optionalColumns.length === 0) return null
+          optionalColumns = []
+        } else {
+          optionalColumns = remaining
+        }
       }
 
-      // Fallback if sale_unit column is not yet migrated on remote DB
-      const fallbackRes = await supabase
-        .from("products")
-        .select("id, name, barcode, sale_price, cost_price, stock, category_id")
-        .eq("business_id", business.id)
-        .eq("is_active", true)
-        .order("name", { ascending: true })
-        .limit(1000)
-      return fallbackRes.data as unknown as Record<string, unknown>[] | null
+      return null
     })(),
     (async () => {
       try {
@@ -111,6 +125,9 @@ export default async function PosPage() {
     barcode: p.barcode ? String(p.barcode) : null,
     sale_price: Number(p.sale_price),
     cost_price: Number(p.cost_price),
+    wholesale_price: p.wholesale_price != null ? Number(p.wholesale_price) : null,
+    wholesale_min_qty: p.wholesale_min_qty != null ? Number(p.wholesale_min_qty) : null,
+    pack_label: p.pack_label ? String(p.pack_label) : null,
     stock: Number(p.stock),
     category_id: p.category_id ? String(p.category_id) : null,
     sale_unit: p.sale_unit === "kg" ? "kg" : "unit",

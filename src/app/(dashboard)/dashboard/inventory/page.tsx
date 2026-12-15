@@ -46,9 +46,16 @@ export default async function InventoryPage() {
       (async (): Promise<Record<string, unknown>[] | null> => {
         const baseColumns =
           "id, name, barcode, category_id, cost_price, sale_price, stock, min_stock, image_url, is_active"
-        let optionalColumns = ["supplier_id", "sale_unit"]
+        let optionalColumns = [
+          "supplier_id",
+          "sale_unit",
+          "wholesale_price",
+          "wholesale_min_qty",
+          "pack_label",
+        ]
+        const maxAttempts = optionalColumns.length + 1
 
-        for (let attempt = 0; attempt <= 2; attempt++) {
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
           const selectCols = [baseColumns, ...optionalColumns].join(", ")
           const res = await supabase
             .from("products")
@@ -124,6 +131,9 @@ export default async function InventoryPage() {
     sale_unit: p.sale_unit === "kg" ? "kg" : "unit",
     cost_price: Number(p.cost_price),
     sale_price: Number(p.sale_price),
+    wholesale_price: p.wholesale_price != null ? Number(p.wholesale_price) : null,
+    wholesale_min_qty: p.wholesale_min_qty != null ? Number(p.wholesale_min_qty) : null,
+    pack_label: p.pack_label ? String(p.pack_label) : null,
     stock: Number(p.stock),
     min_stock: Number(p.min_stock),
     image_url: p.image_url ? String(p.image_url) : null,

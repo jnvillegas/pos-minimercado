@@ -18,7 +18,13 @@ import {
   normalizeProductNameKey,
 } from "@/lib/utils/product-normalization"
 
-const OPTIONAL_PRODUCT_COLUMNS = ["supplier_id", "sale_unit"] as const
+const OPTIONAL_PRODUCT_COLUMNS = [
+  "supplier_id",
+  "sale_unit",
+  "wholesale_price",
+  "wholesale_min_qty",
+  "pack_label",
+] as const
 
 export interface InventoryMovementRecord {
   id: string
@@ -178,6 +184,9 @@ export async function createProductAction(input: ProductInput, businessId: strin
     sale_unit: parsed.data.sale_unit || "unit",
     cost_price: parsed.data.cost_price,
     sale_price: parsed.data.sale_price,
+    wholesale_price: parsed.data.wholesale_price ?? null,
+    wholesale_min_qty: parsed.data.wholesale_min_qty ?? null,
+    pack_label: parsed.data.pack_label ? parsed.data.pack_label.trim() : null,
     stock: parsed.data.stock,
     min_stock: parsed.data.min_stock,
     image_url: parsed.data.image_url || null,
@@ -297,31 +306,48 @@ export async function updateProductAction(
   }
 
   // Capture current product state before updating for audit comparison
-  let prevSnapshot: {
+  type ProductAuditSnapshot = {
     name?: string | null
     stock?: number | null
     cost_price?: number | null
     sale_price?: number | null
     sale_unit?: string | null
-  } | null = null
+    wholesale_price?: number | null
+    wholesale_min_qty?: number | null
+    pack_label?: string | null
+  }
+  let prevSnapshot: ProductAuditSnapshot | null = null
 
-  const prevRes = await supabase
-    .from("products")
-    .select("name, stock, cost_price, sale_price, sale_unit")
-    .eq("id", productId)
-    .eq("business_id", businessId)
-    .maybeSingle()
-
-  if (!prevRes.error && prevRes.data) {
-    prevSnapshot = prevRes.data
-  } else if (prevRes.error?.message?.includes("sale_unit")) {
-    const fallbackRes = await supabase
+  const snapshotBaseCols = "name, stock, cost_price, sale_price"
+  let snapshotOptionalCols = [
+    "sale_unit",
+    "wholesale_price",
+    "wholesale_min_qty",
+    "pack_label",
+  ]
+  const maxSnapshotAttempts = snapshotOptionalCols.length + 1
+  for (let attempt = 0; attempt < maxSnapshotAttempts; attempt++) {
+    const selectCols = [snapshotBaseCols, ...snapshotOptionalCols].join(", ")
+    const prevRes = await supabase
       .from("products")
-      .select("name, stock, cost_price, sale_price")
+      .select(selectCols)
       .eq("id", productId)
       .eq("business_id", businessId)
       .maybeSingle()
-    prevSnapshot = fallbackRes.data
+
+    if (!prevRes.error && prevRes.data) {
+      prevSnapshot = prevRes.data as unknown as ProductAuditSnapshot
+      break
+    }
+
+    const errMsg = prevRes.error?.message || ""
+    const remaining = snapshotOptionalCols.filter((col) => !errMsg.includes(col))
+    if (remaining.length === snapshotOptionalCols.length) {
+      if (snapshotOptionalCols.length === 0) break
+      snapshotOptionalCols = []
+    } else {
+      snapshotOptionalCols = remaining
+    }
   }
 
   const updateData: Record<string, unknown> = {
@@ -332,6 +358,9 @@ export async function updateProductAction(
     sale_unit: parsed.data.sale_unit || "unit",
     cost_price: parsed.data.cost_price,
     sale_price: parsed.data.sale_price,
+    wholesale_price: parsed.data.wholesale_price ?? null,
+    wholesale_min_qty: parsed.data.wholesale_min_qty ?? null,
+    pack_label: parsed.data.pack_label ? parsed.data.pack_label.trim() : null,
     stock: parsed.data.stock,
     min_stock: parsed.data.min_stock,
     image_url: parsed.data.image_url || null,
@@ -363,15 +392,29 @@ export async function updateProductAction(
     const stockBefore = Number(prevSnapshot.stock || 0)
     const stockAfter = Number(savedRow?.stock ?? parsed.data.stock ?? 0)
     const stockChanged = stockBefore !== stockAfter
+    const prevWholesalePrice =
+      prevSnapshot.wholesale_price != null ? Number(prevSnapshot.wholesale_price) : null
+    const nextWholesalePrice =
+      savedRow?.wholesale_price != null ? Number(savedRow.wholesale_price) : null
+    const prevWholesaleMinQty =
+      prevSnapshot.wholesale_min_qty != null ? Number(prevSnapshot.wholesale_min_qty) : null
+    const nextWholesaleMinQty =
+      savedRow?.wholesale_min_qty != null ? Number(savedRow.wholesale_min_qty) : null
+    const prevPackLabel = prevSnapshot.pack_label ? String(prevSnapshot.pack_label).trim() : null
+    const nextPackLabel = savedRow?.pack_label ? String(savedRow.pack_label).trim() : null
+
     const priceChanged =
       Number(prevSnapshot.sale_price || 0) !== Number(savedRow?.sale_price ?? parsed.data.sale_price) ||
-      Number(prevSnapshot.cost_price || 0) !== Number(savedRow?.cost_price ?? parsed.data.cost_price)
+      Number(prevSnapshot.cost_price || 0) !== Number(savedRow?.cost_price ?? parsed.data.cost_price) ||
+      prevWholesalePrice !== nextWholesalePrice
+    const wholesaleConfigChanged =
+      prevWholesaleMinQty !== nextWholesaleMinQty || prevPackLabel !== nextPackLabel
     const nameChanged = (prevSnapshot.name || "") !== String(savedRow?.name || normalizedName)
     const unitChanged =
       (prevSnapshot.sale_unit || "unit") !==
       String(savedRow?.sale_unit || parsed.data.sale_unit || "unit")
 
-    if (stockChanged || priceChanged || nameChanged || unitChanged) {
+    if (stockChanged || priceChanged || nameChanged || unitChanged || wholesaleConfigChanged) {
       let reason = "Datos del producto modificados"
       if (stockChanged && priceChanged) {
         reason = "Stock y precios modificados"

@@ -145,14 +145,14 @@ isOneToOne: false
                   ]
                 },"products": {
                   Row: {
-                    "barcode": string | null,"business_id": string,"category_id": string | null,"cost_price": number,"created_at": string,"id": string,"image_url": string | null,"is_active": boolean,"min_stock": number,"name": string,"sale_price": number,"stock": number,"updated_at": string
+                    "barcode": string | null,"business_id": string,"category_id": string | null,"cost_price": number,"created_at": string,"id": string,"image_url": string | null,"is_active": boolean,"min_stock": number,"name": string,"pack_label": string | null,"sale_price": number,"stock": number,"updated_at": string,"wholesale_min_qty": number | null,"wholesale_price": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "barcode"?: string | null,"business_id": string,"category_id"?: string | null,"cost_price"?: number,"created_at"?: string,"id"?: string,"image_url"?: string | null,"is_active"?: boolean,"min_stock"?: number,"name": string,"sale_price"?: number,"stock"?: number,"updated_at"?: string
+                    "barcode"?: string | null,"business_id": string,"category_id"?: string | null,"cost_price"?: number,"created_at"?: string,"id"?: string,"image_url"?: string | null,"is_active"?: boolean,"min_stock"?: number,"name": string,"pack_label"?: string | null,"sale_price"?: number,"stock"?: number,"updated_at"?: string,"wholesale_min_qty"?: number | null,"wholesale_price"?: number | null
                   }
                   Update: {
-                    "barcode"?: string | null,"business_id"?: string,"category_id"?: string | null,"cost_price"?: number,"created_at"?: string,"id"?: string,"image_url"?: string | null,"is_active"?: boolean,"min_stock"?: number,"name"?: string,"sale_price"?: number,"stock"?: number,"updated_at"?: string
+                    "barcode"?: string | null,"business_id"?: string,"category_id"?: string | null,"cost_price"?: number,"created_at"?: string,"id"?: string,"image_url"?: string | null,"is_active"?: boolean,"min_stock"?: number,"name"?: string,"pack_label"?: string | null,"sale_price"?: number,"stock"?: number,"updated_at"?: string,"wholesale_min_qty"?: number | null,"wholesale_price"?: number | null
                   }
                   Relationships: [
                     {
@@ -242,9 +242,12 @@ isOneToOne: false
 "is_active": boolean,
 "min_stock": number,
 "name": string,
+"pack_label": string | null,
 "sale_price": number,
 "stock": number,
-"updated_at": string
+"updated_at": string,
+"wholesale_min_qty": number | null,
+"wholesale_price": number | null
             }
                           SetofOptions: {
         from: "*"

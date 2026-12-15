@@ -48,6 +48,10 @@ import {
   normalizeProductNameForDisplay,
   normalizeProductNameKey,
 } from "@/lib/utils/product-normalization"
+import {
+  exportSheetsToExcel,
+  readSpreadsheetFile,
+} from "@/lib/utils/excel-export"
 
 export interface ProductRecord {
   id: string
@@ -203,6 +207,7 @@ export function InventoryManager({
   const [, startTransition] = useTransition()
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
+  const [isExportingExcel, setIsExportingExcel] = useState(false)
 
   const showNotification = (msg: string, isError = false) => {
     if (isError) {
@@ -338,7 +343,6 @@ export function InventoryManager({
   // Template Download
   const handleDownloadTemplate = async () => {
     try {
-      const XLSX = await import("xlsx")
       const templateData = [
         {
           Nombre: "Detergente Magistral 500ml",
@@ -346,6 +350,9 @@ export function InventoryManager({
           Categoria: "Lavandería y Limpieza",
           PrecioCosto: 1400,
           PrecioVenta: 2200,
+          "Precio Mayorista": 1950,
+          "Minimo Mayorista": 6,
+          Presentacion: "Pack",
           Stock: 25,
           StockMinimo: 5,
         },
@@ -355,6 +362,9 @@ export function InventoryManager({
           Categoria: "Almacén y Galletitas",
           PrecioCosto: 950,
           PrecioVenta: 1500,
+          "Precio Mayorista": 1300,
+          "Minimo Mayorista": 12,
+          Presentacion: "Display",
           Stock: 18,
           StockMinimo: 6,
         },
@@ -364,17 +374,91 @@ export function InventoryManager({
           Categoria: "Bebidas",
           PrecioCosto: 2100,
           PrecioVenta: 3200,
+          "Precio Mayorista": "",
+          "Minimo Mayorista": "",
+          Presentacion: "",
           Stock: 12,
           StockMinimo: 4,
         },
       ]
 
-      const worksheet = XLSX.utils.json_to_sheet(templateData)
-      const workbook = XLSX.utils.book_new()
-      XLSX.utils.book_append_sheet(workbook, worksheet, "Plantilla_Productos")
-      XLSX.writeFile(workbook, "plantilla_importacion_productos.xlsx")
+      await exportSheetsToExcel(
+        [
+          {
+            name: "Plantilla_Productos",
+            rows: templateData,
+            headers: [
+              "Nombre",
+              "CodigoDeBarras",
+              "Categoria",
+              "PrecioCosto",
+              "PrecioVenta",
+              "Precio Mayorista",
+              "Minimo Mayorista",
+              "Presentacion",
+              "Stock",
+              "StockMinimo",
+            ],
+          },
+        ],
+        "plantilla_importacion_productos.xlsx"
+      )
     } catch {
       showNotification("No se pudo generar la plantilla Excel. Intentá nuevamente.", true)
+    }
+  }
+
+  // Catalog Export to Excel
+  const handleExportExcel = async () => {
+    if (isExportingExcel) return
+    setIsExportingExcel(true)
+    try {
+      const exportRows = filteredProducts.map((p) => ({
+        Nombre: p.name,
+        CodigoDeBarras: p.barcode ?? "",
+        Categoria: p.category_id ? categoryMap.get(p.category_id) || "" : "",
+        Proveedor: p.supplier_id ? supplierMap.get(p.supplier_id) || "" : "",
+        "Unidad de Venta": p.sale_unit === "kg" ? "Kg" : "Unidad",
+        PrecioCosto: Number(p.cost_price ?? 0),
+        PrecioVenta: Number(p.sale_price ?? 0),
+        "Precio Mayorista": p.wholesale_price != null ? Number(p.wholesale_price) : "",
+        "Minimo Mayorista": p.wholesale_min_qty != null ? Number(p.wholesale_min_qty) : "",
+        Presentacion: p.pack_label ?? "",
+        Stock: Number(p.stock ?? 0),
+        StockMinimo: Number(p.min_stock ?? 0),
+      }))
+
+      const todaySlug = new Date().toISOString().slice(0, 10)
+      await exportSheetsToExcel(
+        [
+          {
+            name: "Inventario",
+            rows: exportRows,
+            headers: [
+              "Nombre",
+              "CodigoDeBarras",
+              "Categoria",
+              "Proveedor",
+              "Unidad de Venta",
+              "PrecioCosto",
+              "PrecioVenta",
+              "Precio Mayorista",
+              "Minimo Mayorista",
+              "Presentacion",
+              "Stock",
+              "StockMinimo",
+            ],
+          },
+        ],
+        `inventario_productos_${todaySlug}.xlsx`
+      )
+      showNotification(
+        `Catálogo exportado a Excel (${exportRows.length} ${exportRows.length === 1 ? "producto" : "productos"}).`
+      )
+    } catch {
+      showNotification("No se pudo exportar el inventario a Excel. Intentá nuevamente.", true)
+    } finally {
+      setIsExportingExcel(false)
     }
   }
 
@@ -607,9 +691,21 @@ export function InventoryManager({
             </button>
 
             <button
+              type="button"
+              onClick={handleExportExcel}
+              disabled={isExportingExcel}
+              title="Exportar catálogo actual a Excel (.xlsx)"
+              className="px-3 py-2 rounded-xl bg-neutral-50 border border-neutral-200 text-xs font-medium text-emerald-700 hover:border-emerald-300 hover:bg-emerald-50/50 disabled:opacity-50 transition-all flex items-center gap-1.5 cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>{isExportingExcel ? "Exportando..." : "Exportar Excel"}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleDownloadTemplate}
               title="Descargar plantilla Excel para importación"
-              className="px-3 py-2 rounded-xl bg-neutral-50 border border-neutral-200 text-xs font-medium text-neutral-700 hover:text-[#1E293B] hover:border-neutral-300 transition-all flex items-center gap-1.5"
+              className="px-3 py-2 rounded-xl bg-neutral-50 border border-neutral-200 text-xs font-medium text-neutral-700 hover:text-[#1E293B] hover:border-neutral-300 transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Plantilla Excel</span>
@@ -1974,81 +2070,234 @@ function BulkImportModal({
   const [parsingError, setParsingError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const normalizeHeaderKey = (key: string): string =>
+    key
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "")
+
+  const getRowField = (
+    normalizedRow: Map<string, unknown>,
+    aliases: string[]
+  ): unknown => {
+    for (const alias of aliases) {
+      const val = normalizedRow.get(alias)
+      if (val !== undefined && val !== null && String(val).trim() !== "") {
+        return val
+      }
+    }
+    return undefined
+  }
+
+  const parseSpreadsheetNumber = (value: unknown): number | null => {
+    if (value === undefined || value === null) return null
+    if (typeof value === "number") {
+      return Number.isFinite(value) ? value : NaN
+    }
+    const raw = String(value).trim()
+    if (!raw) return null
+
+    let cleaned = raw
+      .replace(/ARS/gi, "")
+      .replace(/\$/g, "")
+      .replace(/\s+/g, "")
+
+    if (!cleaned) return null
+
+    const lastDot = cleaned.lastIndexOf(".")
+    const lastComma = cleaned.lastIndexOf(",")
+
+    if (lastDot !== -1 && lastComma !== -1) {
+      if (lastComma > lastDot) {
+        // LATAM format: "1.500,50" -> "1500.50"
+        cleaned = cleaned.replace(/\./g, "").replace(",", ".")
+      } else {
+        // US format: "1,500.50" -> "1500.50"
+        cleaned = cleaned.replace(/,/g, "")
+      }
+    } else if (lastComma !== -1) {
+      cleaned = cleaned.replace(",", ".")
+    } else if (/^-?\d{1,3}(\.\d{3})+$/.test(cleaned)) {
+      // Thousands-grouped integer with dot separator: "1.500" -> "1500"
+      cleaned = cleaned.replace(/\./g, "")
+    }
+
+    const parsed = Number(cleaned)
+    return Number.isFinite(parsed) ? parsed : NaN
+  }
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const uploadedFile = e.target.files?.[0]
     if (!uploadedFile) return
 
     setFile(uploadedFile)
     setParsingError(null)
+    setParsedRows([])
 
-    const reader = new FileReader()
-    reader.onload = async (evt) => {
-      try {
-        const XLSX = await import("xlsx")
-        const data = evt.target?.result
-        const workbook = XLSX.read(data, { type: "binary" })
-        const sheetName = workbook.SheetNames[0]
-        const sheet = workbook.Sheets[sheetName]
-        const rawJson = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet)
+    try {
+      const rawJson = await readSpreadsheetFile(uploadedFile)
 
-        if (rawJson.length === 0) {
-          setParsingError("El archivo no contiene filas con datos.")
-          return
-        }
-
-        // Map flexible column names to standard keys
-        const rows: SpreadsheetProductRow[] = rawJson
-          .map((row) => {
-            const name = normalizeProductNameForDisplay(
-              String(row.Nombre || row.nombre || row.Producto || row.name || "")
-            )
-            const rawBarcode =
-              row.CodigoDeBarras ||
-              row.codigo ||
-              row.barcode ||
-              row.Barcode ||
-              row["Código de Barras"]
-            const barcode = normalizeBarcodeForStorage(
-              rawBarcode != null ? String(rawBarcode) : null
-            )
-            const rawCategory =
-              row.Categoria || row.categoria || row.category
-            const category = rawCategory ? String(rawCategory).trim() : null
-            const cost_price =
-              parseFloat(String(row.PrecioCosto || row.costo || row.cost_price || 0)) || 0
-            const sale_price =
-              parseFloat(String(row.PrecioVenta || row.venta || row.sale_price || 0)) || 0
-            const stock = parseFloat(String(row.Stock || row.stock || 0)) || 0
-            const min_stock =
-              parseFloat(
-                String(row.StockMinimo || row.min_stock || row["Stock Mínimo"] || 5)
-              ) || 5
-
-            return {
-              name,
-              barcode,
-              category,
-              cost_price,
-              sale_price,
-              stock,
-              min_stock,
-            }
-          })
-          .filter((r) => r.name !== "")
-
-        if (rows.length === 0) {
-          setParsingError(
-            "No se encontraron productos válidos con la columna 'Nombre'."
-          )
-        } else {
-          setParsedRows(rows)
-        }
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : "Error al leer el archivo"
-        setParsingError("Error al leer el archivo: " + msg)
+      if (rawJson.length === 0) {
+        setParsingError("El archivo no contiene filas con datos.")
+        return
       }
+
+      const rows: SpreadsheetProductRow[] = []
+      const rowErrors: string[] = []
+
+      rawJson.forEach((rawRow, idx) => {
+        const excelRowNum = idx + 2
+        const normalizedRow = new Map<string, unknown>()
+        for (const [k, v] of Object.entries(rawRow)) {
+          const normKey = normalizeHeaderKey(k)
+          if (normKey && !normalizedRow.has(normKey)) {
+            normalizedRow.set(normKey, v)
+          }
+        }
+
+        const rawName = getRowField(normalizedRow, ["nombre", "producto", "name"])
+        const name = normalizeProductNameForDisplay(
+          rawName != null ? String(rawName) : ""
+        )
+        if (!name) return
+
+        const rawBarcode = getRowField(normalizedRow, [
+          "codigodebarras",
+          "codigobarras",
+          "codigo",
+          "barcode",
+          "ean",
+        ])
+        const barcode = normalizeBarcodeForStorage(
+          rawBarcode != null ? String(rawBarcode) : null
+        )
+
+        const rawCategory = getRowField(normalizedRow, [
+          "categoria",
+          "category",
+          "rubro",
+        ])
+        const category = rawCategory != null ? String(rawCategory).trim() : null
+
+        const rawCost = parseSpreadsheetNumber(
+          getRowField(normalizedRow, ["preciocosto", "costo", "costprice"])
+        )
+        const rawSale = parseSpreadsheetNumber(
+          getRowField(normalizedRow, ["precioventa", "venta", "precio", "saleprice"])
+        )
+        const rawStock = parseSpreadsheetNumber(
+          getRowField(normalizedRow, ["stock", "existencia", "cantidad"])
+        )
+        const rawMinStock = parseSpreadsheetNumber(
+          getRowField(normalizedRow, ["stockminimo", "minstock"])
+        )
+
+        const cost_price = rawCost != null && !Number.isNaN(rawCost) ? Math.max(0, rawCost) : 0
+        const sale_price = rawSale != null && !Number.isNaN(rawSale) ? Math.max(0, rawSale) : 0
+        const stock = rawStock != null && !Number.isNaN(rawStock) ? Math.max(0, rawStock) : 0
+        const min_stock =
+          rawMinStock != null && !Number.isNaN(rawMinStock) ? Math.max(0, rawMinStock) : 5
+
+        // Optional wholesale fields
+        const rawWholesalePrice = getRowField(normalizedRow, [
+          "preciomayorista",
+          "mayorista",
+          "wholesaleprice",
+        ])
+        const rawWholesaleMinQty = getRowField(normalizedRow, [
+          "minimomayorista",
+          "minmayorista",
+          "wholesaleminqty",
+          "cantidadminima",
+          "cantidadminimamayorista",
+          "cantminmayorista",
+        ])
+        const rawPackLabel = getRowField(normalizedRow, [
+          "presentacion",
+          "pack",
+          "packlabel",
+          "etiquetapack",
+          "formato",
+        ])
+
+        const wholesale_price = parseSpreadsheetNumber(rawWholesalePrice)
+        const wholesale_min_qty = parseSpreadsheetNumber(rawWholesaleMinQty)
+        const pack_label =
+          rawPackLabel != null && String(rawPackLabel).trim() !== ""
+            ? String(rawPackLabel).trim()
+            : null
+
+        if (
+          wholesale_price !== null &&
+          (Number.isNaN(wholesale_price) || wholesale_price < 0)
+        ) {
+          rowErrors.push(
+            `Fila ${excelRowNum} ("${name}"): Precio Mayorista inválido.`
+          )
+        }
+
+        if (
+          wholesale_min_qty !== null &&
+          (Number.isNaN(wholesale_min_qty) || wholesale_min_qty <= 0)
+        ) {
+          rowErrors.push(
+            `Fila ${excelRowNum} ("${name}"): Mínimo Mayorista debe ser un número mayor a 0.`
+          )
+        }
+
+        if (wholesale_min_qty !== null && wholesale_price === null) {
+          rowErrors.push(
+            `Fila ${excelRowNum} ("${name}"): si definís Mínimo Mayorista, también tenés que indicar Precio Mayorista.`
+          )
+        }
+
+        if (pack_label && pack_label.length > 32) {
+          rowErrors.push(
+            `Fila ${excelRowNum} ("${name}"): Presentación supera el máximo de 32 caracteres.`
+          )
+        }
+
+        rows.push({
+          name,
+          barcode,
+          category,
+          cost_price,
+          sale_price,
+          wholesale_price:
+            wholesale_price !== null && !Number.isNaN(wholesale_price)
+              ? wholesale_price
+              : null,
+          wholesale_min_qty:
+            wholesale_min_qty !== null && !Number.isNaN(wholesale_min_qty)
+              ? wholesale_min_qty
+              : null,
+          pack_label,
+          stock,
+          min_stock,
+        })
+      })
+
+      if (rowErrors.length > 0) {
+        const previewErrors = rowErrors.slice(0, 4).join(" ")
+        const extra =
+          rowErrors.length > 4 ? ` (+${rowErrors.length - 4} errores más)` : ""
+        setParsingError(`${previewErrors}${extra}`)
+        setParsedRows([])
+        return
+      }
+
+      if (rows.length === 0) {
+        setParsingError(
+          "No se encontraron productos válidos con la columna 'Nombre'."
+        )
+      } else {
+        setParsedRows(rows)
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Error al leer el archivo"
+      setParsingError("Error al leer el archivo: " + msg)
     }
-    reader.readAsBinaryString(uploadedFile)
   }
 
   const handleImportSubmit = async () => {
@@ -2109,8 +2358,9 @@ function BulkImportModal({
               {file ? file.name : "Seleccioná un archivo .xlsx o .csv"}
             </p>
             <p className="text-xs text-neutral-500 mt-1">
-              Las columnas admitidas son: Nombre, CodigoDeBarras, Categoria, PrecioCosto,
-              PrecioVenta, Stock, StockMinimo
+              Columnas admitidas: Nombre, CodigoDeBarras, Categoria, PrecioCosto,
+              PrecioVenta, Stock, StockMinimo — y opcionales: Precio Mayorista,
+              Minimo Mayorista, Presentacion
             </p>
             <label className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-neutral-300 text-xs font-semibold text-neutral-800 hover:text-[#1E293B] hover:border-neutral-600 cursor-pointer transition-all">
               <span>Examinar archivo</span>
@@ -2143,6 +2393,7 @@ function BulkImportModal({
                       <th className="p-2">Categoría</th>
                       <th className="p-2 text-right">Costo</th>
                       <th className="p-2 text-right">Venta</th>
+                      <th className="p-2 text-right">Mayorista</th>
                       <th className="p-2 text-center">Stock</th>
                     </tr>
                   </thead>
@@ -2159,6 +2410,28 @@ function BulkImportModal({
                         </td>
                         <td className="p-2 text-right font-mono font-bold text-[#1663A8]">
                           ${row.sale_price}
+                        </td>
+                        <td className="p-2 text-right font-mono text-indigo-700">
+                          {row.wholesale_price != null ? (
+                            <div className="inline-flex flex-col items-end">
+                              <span className="font-semibold">
+                                ${row.wholesale_price}
+                              </span>
+                              {(row.wholesale_min_qty != null || row.pack_label) && (
+                                <span className="text-[10px] text-indigo-500 font-sans">
+                                  {row.wholesale_min_qty != null
+                                    ? `x${row.wholesale_min_qty}`
+                                    : ""}
+                                  {row.wholesale_min_qty != null && row.pack_label
+                                    ? " · "
+                                    : ""}
+                                  {row.pack_label || ""}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-neutral-300">-</span>
+                          )}
                         </td>
                         <td className="p-2 text-center font-mono">{row.stock}</td>
                       </tr>

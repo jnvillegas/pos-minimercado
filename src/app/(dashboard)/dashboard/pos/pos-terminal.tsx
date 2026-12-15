@@ -26,6 +26,7 @@ import {
   RotateCcw,
   CheckCircle2,
   AlertCircle,
+  AlertTriangle,
   ShoppingBag,
   Percent,
   X,
@@ -60,6 +61,28 @@ function formatWeightedQuantity(qtyKg: number): string {
     minimumFractionDigits: 3,
     maximumFractionDigits: 3,
   })} kg`
+}
+
+function formatStockShort(qty: number, isWeighted: boolean): string {
+  const rounded = roundQuantity(qty)
+  if (isWeighted) {
+    return `${rounded.toLocaleString("es-AR", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 3,
+    })} kg`
+  }
+  return `${rounded} u.`
+}
+
+function formatStockProjected(qty: number, isWeighted: boolean): string {
+  const rounded = roundQuantity(qty)
+  if (isWeighted) {
+    return `${rounded.toLocaleString("es-AR", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 3,
+    })} kg`
+  }
+  return String(rounded)
 }
 
 export interface ProductItem {
@@ -128,7 +151,10 @@ export function PosTerminal({
   const [selectedCategory, setSelectedCategory] = useState<string>("all")
   const [barcodeInput, setBarcodeInput] = useState("")
   const [barcodeAlert, setBarcodeAlert] = useState<string | null>(null)
+  const [stockWarning, setStockWarning] = useState<string | null>(null)
   const [isCameraScannerOpen, setIsCameraScannerOpen] = useState(false)
+  const cartRef = useRef<CartItem[]>(cart)
+  cartRef.current = cart
 
   // Wholesale pricing mode
   const [isWholesaleMode, setIsWholesaleMode] = useState(false)
@@ -225,16 +251,38 @@ export function PosTerminal({
   }
 
   // Cart operations
+  const buildStockWarningMessage = (
+    productName: string,
+    availableStock: number,
+    nextQty: number,
+    isWeighted: boolean
+  ): string => {
+    const projected = roundQuantity(availableStock - nextQty)
+    if (availableStock <= 0) {
+      return `"${productName}" no tiene stock disponible (${formatStockShort(availableStock, isWeighted)}). Quedará en ${formatStockProjected(projected, isWeighted)} al cobrar — podés continuar igual.`
+    }
+    return `"${productName}" supera el stock disponible (${formatStockShort(availableStock, isWeighted)}). Quedará en ${formatStockProjected(projected, isWeighted)} al cobrar — podés continuar igual.`
+  }
+
   const addToCart = (product: ProductItem, quantityToAdd = 1) => {
     const safeQty = roundQuantity(quantityToAdd)
     if (!Number.isFinite(safeQty) || safeQty <= 0) return
 
+    const existing = cartRef.current.find((item) => item.product_id === product.id)
+    const nextQty = roundQuantity((existing?.quantity ?? 0) + safeQty)
+    const availableStock = Number(product.stock)
+    const isWeighted = product.sale_unit === "kg"
+
     setCart((prev) => {
-      const existing = prev.find((item) => item.product_id === product.id)
-      if (existing) {
+      const prevExisting = prev.find((item) => item.product_id === product.id)
+      if (prevExisting) {
         return prev.map((item) =>
           item.product_id === product.id
-            ? { ...item, quantity: roundQuantity(item.quantity + safeQty) }
+            ? {
+                ...item,
+                quantity: roundQuantity(item.quantity + safeQty),
+                maxStock: availableStock,
+              }
             : item
         )
       }
@@ -251,15 +299,34 @@ export function PosTerminal({
           unit_price: Number(product.sale_price),
           unit_cost: Number(product.cost_price),
           quantity: safeQty,
-          maxStock: Number(product.stock),
-          sale_unit: product.sale_unit === "kg" ? "kg" : "unit",
+          maxStock: availableStock,
+          sale_unit: isWeighted ? "kg" : "unit",
         },
       ]
     })
     setBarcodeAlert(null)
+
+    if (availableStock <= 0 || nextQty > availableStock) {
+      setStockWarning(
+        buildStockWarningMessage(product.name, availableStock, nextQty, isWeighted)
+      )
+    }
   }
 
   const updateQuantity = (productId: string, delta: number) => {
+    const target = cartRef.current.find((item) => item.product_id === productId)
+    if (target && delta > 0) {
+      const nextQty = roundQuantity(target.quantity + delta)
+      const liveProduct = products.find((p) => p.id === productId)
+      const availableStock = liveProduct ? Number(liveProduct.stock) : target.maxStock
+      const isWeighted = target.sale_unit === "kg"
+      if (availableStock <= 0 || nextQty > availableStock) {
+        setStockWarning(
+          buildStockWarningMessage(target.product_name, availableStock, nextQty, isWeighted)
+        )
+      }
+    }
+
     setCart((prev) =>
       prev
         .map((item) => {
@@ -282,6 +349,7 @@ export function PosTerminal({
     setIsWholesaleMode(false)
     setDiscountValue(0)
     setBarcodeAlert(null)
+    setStockWarning(null)
     setCheckoutError(null)
   }
 
@@ -415,8 +483,11 @@ export function PosTerminal({
     processBarcode(barcodeInput)
   }
 
-  // Resolve effective unit prices dynamically (never mutates base retail sale_price)
+  // Resolve effective unit prices dynamically and keep maxStock synced with live catalog
+  const productsById = new Map(products.map((p) => [p.id, p]))
   const resolvedCart = cart.map((item) => {
+    const liveProduct = productsById.get(item.product_id)
+    const syncedMaxStock = liveProduct ? Number(liveProduct.stock) : item.maxStock
     const { unitPrice, isWholesaleApplied } = resolveEffectiveUnitPrice(
       {
         sale_price: item.sale_price,
@@ -428,10 +499,22 @@ export function PosTerminal({
     )
     return {
       ...item,
+      maxStock: syncedMaxStock,
       unit_price: unitPrice,
       isWholesaleApplied,
     }
   })
+
+  const overStockItems = resolvedCart.filter(
+    (item) => item.quantity > item.maxStock || item.maxStock <= 0
+  )
+
+  // Clear immediate stock warning automatically once no cart items exceed stock
+  useEffect(() => {
+    if (overStockItems.length === 0 && stockWarning !== null) {
+      setStockWarning(null)
+    }
+  }, [overStockItems.length, stockWarning])
 
   // Financial calculations
   const subtotal = roundCurrency(
@@ -693,15 +776,37 @@ export function PosTerminal({
           </div>
 
           {barcodeAlert && (
-            <div className="mt-2 p-3 text-xs rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-center justify-between shadow-xs">
+            <div className="mt-2 p-3 text-xs rounded-xl bg-red-50 border border-red-200 text-red-900 flex items-center justify-between shadow-xs">
               <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
                 <span>{barcodeAlert}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setBarcodeAlert(null)}
-                className="text-neutral-400 hover:text-neutral-700 p-1"
+                className="text-red-400 hover:text-red-700 p-1"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {stockWarning && (
+            <div
+              role="status"
+              className="mt-2 p-3 text-xs rounded-xl bg-amber-50 border border-amber-300 text-amber-950 flex items-center justify-between gap-2 shadow-xs"
+            >
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>
+                  <strong className="font-bold">Aviso de stock:</strong> {stockWarning}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStockWarning(null)}
+                className="text-amber-600 hover:text-amber-900 p-1 shrink-0"
+                aria-label="Cerrar aviso de stock"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -937,74 +1042,94 @@ export function PosTerminal({
               const lineTotal = roundCurrency(item.quantity * item.unit_price)
               const showRetailStrike =
                 item.isWholesaleApplied && item.unit_price < item.sale_price
+              const isOverStock =
+                item.quantity > item.maxStock || item.maxStock <= 0
+              const projectedStock = roundQuantity(item.maxStock - item.quantity)
               return (
                 <div
                   key={item.product_id}
-                  className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between gap-3 text-sm"
+                  className={`p-3 rounded-xl border text-sm space-y-2 ${
+                    isOverStock
+                      ? "bg-amber-50/70 border-amber-300"
+                      : "bg-neutral-50 border-neutral-200"
+                  }`}
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <h5 className="font-medium text-[#1E293B] truncate text-xs" title={item.product_name}>
-                        {item.product_name}
-                      </h5>
-                      {item.isWholesaleApplied && (
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
-                          Mayorista
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <h5 className="font-medium text-[#1E293B] truncate text-xs" title={item.product_name}>
+                          {item.product_name}
+                        </h5>
+                        {item.isWholesaleApplied && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
+                            Mayorista
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-neutral-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                        {showRetailStrike && (
+                          <span className="line-through text-neutral-400">
+                            ${item.sale_price.toLocaleString("es-AR")}
+                          </span>
+                        )}
+                        <span className={item.isWholesaleApplied ? "text-indigo-700 font-semibold" : ""}>
+                          ${item.unit_price.toLocaleString("es-AR")} {isWeighted ? "/ kg" : "c/u"}
                         </span>
-                      )}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-neutral-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
-                      {showRetailStrike && (
-                        <span className="line-through text-neutral-400">
-                          ${item.sale_price.toLocaleString("es-AR")}
-                        </span>
-                      )}
-                      <span className={item.isWholesaleApplied ? "text-indigo-700 font-semibold" : ""}>
-                        ${item.unit_price.toLocaleString("es-AR")} {isWeighted ? "/ kg" : "c/u"}
+
+                    {/* Quantity Stepper */}
+                    <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-neutral-200 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => updateQuantity(item.product_id, -stepDelta)}
+                        title={isWeighted ? "Restar 100 g" : "Restar 1"}
+                        className="p-1 rounded text-neutral-500 hover:text-[#1E293B] hover:bg-neutral-100"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span
+                        className={`${
+                          isWeighted ? "min-w-[4.25rem] px-1" : "w-6"
+                        } text-center font-bold text-xs text-[#1E293B] whitespace-nowrap`}
+                      >
+                        {isWeighted ? formatWeightedQuantity(item.quantity) : item.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => updateQuantity(item.product_id, stepDelta)}
+                        title={isWeighted ? "Sumar 100 g" : "Sumar 1"}
+                        className="p-1 rounded text-neutral-500 hover:text-[#1E293B] hover:bg-neutral-100"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Line Total & Delete */}
+                    <div className="text-right shrink-0">
+                      <div className="font-bold text-[#1E293B] text-xs">
+                        ${lineTotal.toLocaleString("es-AR")}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeFromCart(item.product_id)}
+                        className="text-neutral-400 hover:text-red-400 p-0.5 mt-0.5"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {isOverStock && (
+                    <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-amber-100/90 border border-amber-300 text-amber-950 text-[11px] font-bold">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                      <span>
+                        {item.maxStock <= 0
+                          ? `Sin stock (${formatStockShort(item.maxStock, isWeighted)}) · Quedará en ${formatStockProjected(projectedStock, isWeighted)}`
+                          : `Stock: ${formatStockShort(item.maxStock, isWeighted)} · Quedará en ${formatStockProjected(projectedStock, isWeighted)}`}
                       </span>
                     </div>
-                  </div>
-
-                  {/* Quantity Stepper */}
-                  <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-neutral-200 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => updateQuantity(item.product_id, -stepDelta)}
-                      title={isWeighted ? "Restar 100 g" : "Restar 1"}
-                      className="p-1 rounded text-neutral-500 hover:text-[#1E293B] hover:bg-neutral-100"
-                    >
-                      <Minus className="w-3.5 h-3.5" />
-                    </button>
-                    <span
-                      className={`${
-                        isWeighted ? "min-w-[4.25rem] px-1" : "w-6"
-                      } text-center font-bold text-xs text-[#1E293B] whitespace-nowrap`}
-                    >
-                      {isWeighted ? formatWeightedQuantity(item.quantity) : item.quantity}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => updateQuantity(item.product_id, stepDelta)}
-                      title={isWeighted ? "Sumar 100 g" : "Sumar 1"}
-                      className="p-1 rounded text-neutral-500 hover:text-[#1E293B] hover:bg-neutral-100"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  {/* Line Total & Delete */}
-                  <div className="text-right shrink-0">
-                    <div className="font-bold text-[#1E293B] text-xs">
-                      ${lineTotal.toLocaleString("es-AR")}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => removeFromCart(item.product_id)}
-                      className="text-neutral-400 hover:text-red-400 p-0.5 mt-0.5"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  )}
                 </div>
               )
             })
@@ -1057,6 +1182,22 @@ export function PosTerminal({
               ${total.toLocaleString("es-AR")} <span className="text-xs text-neutral-400 font-normal">{currency}</span>
             </span>
           </div>
+
+          {/* Cart-Level Stock Overrun Warning (non-blocking) */}
+          {overStockItems.length > 0 && (
+            <div
+              role="alert"
+              className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex items-start gap-2 shadow-2xs"
+            >
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <span className="leading-snug">
+                <strong className="font-bold">Aviso de stock:</strong>{" "}
+                {overStockItems.length === 1
+                  ? "1 producto supera el stock disponible (quedará negativo al cobrar). Podés continuar igual."
+                  : `${overStockItems.length} productos superan el stock disponible (quedarán negativos al cobrar). Podés continuar igual.`}
+              </span>
+            </div>
+          )}
 
           {/* Big Action Button */}
           <button

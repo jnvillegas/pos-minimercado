@@ -616,11 +616,52 @@ export async function importProductsAction(businessId: string, rows: Spreadsheet
       seenBarcodesInBatch.set(barcodeKey, displayName)
     }
 
+    const parseOptionalNumber = (val: unknown): number | null => {
+      if (val === undefined || val === null) return null
+      if (typeof val === "string" && val.trim() === "") return null
+      const num = typeof val === "number" ? val : Number(val)
+      return Number.isFinite(num) ? num : NaN
+    }
+
+    const wholesalePrice = parseOptionalNumber(row.wholesale_price)
+    const wholesaleMinQty = parseOptionalNumber(row.wholesale_min_qty)
+    const packLabel =
+      typeof row.pack_label === "string" && row.pack_label.trim() !== ""
+        ? row.pack_label.trim()
+        : null
+
+    if (wholesalePrice !== null && (Number.isNaN(wholesalePrice) || wholesalePrice < 0)) {
+      return {
+        error: `El producto "${displayName}" tiene un precio mayorista inválido (debe ser un número mayor o igual a 0).`,
+      }
+    }
+
+    if (wholesaleMinQty !== null && (Number.isNaN(wholesaleMinQty) || wholesaleMinQty <= 0)) {
+      return {
+        error: `El producto "${displayName}" tiene un mínimo mayorista inválido (debe ser mayor a 0).`,
+      }
+    }
+
+    if (wholesaleMinQty !== null && wholesalePrice === null) {
+      return {
+        error: `El producto "${displayName}" define mínimo mayorista sin precio mayorista. Completá ambos o dejá el mínimo vacío.`,
+      }
+    }
+
+    if (packLabel && packLabel.length > 32) {
+      return {
+        error: `El producto "${displayName}" tiene una presentación de más de 32 caracteres ("${packLabel}").`,
+      }
+    }
+
     seenNamesInBatch.set(nameKey, displayName)
     normalizedRows.push({
       ...row,
       name: displayName,
       barcode,
+      wholesale_price: wholesalePrice,
+      wholesale_min_qty: wholesaleMinQty,
+      pack_label: packLabel,
     })
   }
 

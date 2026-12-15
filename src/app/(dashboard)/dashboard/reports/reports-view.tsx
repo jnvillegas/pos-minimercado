@@ -12,6 +12,15 @@ import {
   Trophy,
 } from "lucide-react"
 import { fetchFinancialReportAction } from "./actions"
+import { exportSheetsToExcel } from "@/lib/utils/excel-export"
+
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  cash: "Efectivo",
+  transfer: "Transferencia / QR",
+  debit_card: "Tarjeta Débito",
+  credit_card: "Tarjeta Crédito",
+  credit: "Fiado / Cta. Cte.",
+}
 
 const ReportsCharts = dynamic(
   () => import("./reports-charts").then((m) => m.ReportsCharts),
@@ -90,6 +99,7 @@ export function ReportsView({
   const [activePeriod, setActivePeriod] = useState<PeriodPreset>("30days")
   const [productSortBy, setProductSortBy] = useState<"profit" | "units">("profit")
   const [exportError, setExportError] = useState<string | null>(null)
+  const [isExporting, setIsExporting] = useState(false)
   const [isPending, startTransition] = useTransition()
 
   const formatMoney = (amount: number) => {
@@ -138,48 +148,75 @@ export function ReportsView({
 
   // Excel Multi-Tab Export
   const handleExportExcel = async () => {
+    if (isExporting) return
     setExportError(null)
+    setIsExporting(true)
     try {
-      const XLSX = await import("xlsx")
-      const workbook = XLSX.utils.book_new()
-
       // Sheet 1: Executive Summary
       const summaryData = [
-        { Métrica: "Facturación Bruta (Ventas)", Valor: report.gross_revenue },
-        { Métrica: "Costo de Mercadería (COGS)", Valor: report.cogs },
-        { Métrica: "Ganancia Bruta", Valor: report.gross_profit },
-        { Métrica: "Margen Bruto (%)", Valor: `${report.margin_pct}%` },
-        { Métrica: "Cantidad Total de Ventas", Valor: report.sales_count },
-        { Métrica: "Ticket Promedio (AOV)", Valor: report.aov },
+        { Métrica: "Facturación Bruta (Ventas)", Valor: Number(report.gross_revenue ?? 0) },
+        { Métrica: "Costo de Mercadería (COGS)", Valor: Number(report.cogs ?? 0) },
+        { Métrica: "Ganancia Bruta", Valor: Number(report.gross_profit ?? 0) },
+        { Métrica: "Margen Bruto (%)", Valor: `${Number(report.margin_pct ?? 0)}%` },
+        { Métrica: "Cantidad Total de Ventas", Valor: Number(report.sales_count ?? 0) },
+        { Métrica: "Ticket Promedio (AOV)", Valor: Number(report.aov ?? 0) },
       ]
-      const summarySheet = XLSX.utils.json_to_sheet(summaryData)
-      XLSX.utils.book_append_sheet(workbook, summarySheet, "Resumen Ejecutivo")
 
       // Sheet 2: Top Products
       const productsData = (report.top_products || []).map((p, idx) => ({
         Ranking: idx + 1,
         Producto: p.product_name,
-        UnidadesVendidas: Number(p.units_sold),
-        Facturacion: Number(p.revenue),
-        CostoTotal: Number(p.cost),
-        GananciaNeta: Number(p.profit),
+        "Unidades Vendidas": Number(p.units_sold ?? 0),
+        Facturacion: Number(p.revenue ?? 0),
+        "Costo Total": Number(p.cost ?? 0),
+        "Ganancia Neta": Number(p.profit ?? 0),
         Margen: p.revenue > 0 ? `${Math.round((p.profit / p.revenue) * 100)}%` : "0%",
       }))
-      const productsSheet = XLSX.utils.json_to_sheet(productsData)
-      XLSX.utils.book_append_sheet(workbook, productsSheet, "Top Productos")
 
       // Sheet 3: Payment Methods
       const paymentData = (report.payment_methods || []).map((pm) => ({
-        MetodoDePago: pm.payment_method,
-        CantidadOperaciones: pm.count,
-        TotalFacturado: Number(pm.total),
+        "Metodo de Pago":
+          PAYMENT_METHOD_LABELS[pm.payment_method] || pm.payment_method,
+        "Cantidad Operaciones": Number(pm.count ?? 0),
+        "Total Facturado": Number(pm.total ?? 0),
       }))
-      const paymentSheet = XLSX.utils.json_to_sheet(paymentData)
-      XLSX.utils.book_append_sheet(workbook, paymentSheet, "Metodos de Pago")
 
-      XLSX.writeFile(workbook, `reporte_financiero_${activePeriod}.xlsx`)
+      await exportSheetsToExcel(
+        [
+          {
+            name: "Resumen Ejecutivo",
+            rows: summaryData,
+            headers: ["Métrica", "Valor"],
+          },
+          {
+            name: "Top Productos",
+            rows: productsData,
+            headers: [
+              "Ranking",
+              "Producto",
+              "Unidades Vendidas",
+              "Facturacion",
+              "Costo Total",
+              "Ganancia Neta",
+              "Margen",
+            ],
+          },
+          {
+            name: "Metodos de Pago",
+            rows: paymentData,
+            headers: [
+              "Metodo de Pago",
+              "Cantidad Operaciones",
+              "Total Facturado",
+            ],
+          },
+        ],
+        `reporte_financiero_${activePeriod}.xlsx`
+      )
     } catch {
       setExportError("No se pudo exportar el reporte a Excel. Intentá nuevamente.")
+    } finally {
+      setIsExporting(false)
     }
   }
 
@@ -232,11 +269,13 @@ export function ReportsView({
 
           {/* Export to Excel */}
           <button
+            type="button"
             onClick={handleExportExcel}
-            className="px-3.5 py-2 rounded-xl bg-white border border-neutral-200 hover:border-neutral-300 text-xs font-semibold text-neutral-800 hover:text-[#1E293B] transition-all flex items-center gap-2 shadow-sm"
+            disabled={isExporting}
+            className="px-3.5 py-2 rounded-xl bg-white border border-neutral-200 hover:border-neutral-300 disabled:opacity-50 text-xs font-semibold text-neutral-800 hover:text-[#1E293B] transition-all flex items-center gap-2 shadow-sm cursor-pointer"
           >
             <Download className="w-3.5 h-3.5 text-amber-500" />
-            <span>Exportar Excel</span>
+            <span>{isExporting ? "Exportando..." : "Exportar Excel"}</span>
           </button>
         </div>
       </div>

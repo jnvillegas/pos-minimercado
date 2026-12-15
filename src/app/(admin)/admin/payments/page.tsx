@@ -2,12 +2,12 @@ import React from "react"
 import { connection } from "next/server"
 import { requirePlatformAdmin } from "@/lib/auth/platform-admin"
 import { fetchPlatformDataAction } from "../actions"
+import { ExportPaymentsButton } from "./export-payments-button"
 import {
   Receipt,
   CheckCircle2,
   Clock,
   ArrowUpRight,
-  Download,
   Plus,
   Building2,
   DollarSign,
@@ -48,13 +48,7 @@ export default async function AdminPaymentsPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-semibold shadow-xs"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Exportar Excel</span>
-          </button>
+          <ExportPaymentsButton payments={payments} />
           <button
             type="button"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold shadow-xs"

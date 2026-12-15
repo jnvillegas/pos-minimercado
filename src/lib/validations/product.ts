@@ -104,6 +104,9 @@ export interface SpreadsheetProductRow {
   supplier?: string | null;
   cost_price: number;
   sale_price: number;
+  wholesale_price?: number | null;
+  wholesale_min_qty?: number | null;
+  pack_label?: string | null;
   stock: number;
   min_stock: number;
 }

@@ -10,6 +10,13 @@ import {
   ProductInput,
   SpreadsheetProductRow,
 } from "@/lib/validations/product"
+import {
+  barcodesMatch,
+  normalizeBarcodeForStorage,
+  normalizeBarcodeKey,
+  normalizeProductNameForDisplay,
+  normalizeProductNameKey,
+} from "@/lib/utils/product-normalization"
 
 const OPTIONAL_PRODUCT_COLUMNS = ["supplier_id", "sale_unit"] as const
 
@@ -66,30 +73,6 @@ async function logInventoryMovement(
   }
 }
 
-function normalizeProductName(value: string): string {
-  return value.trim().replace(/\s+/g, " ")
-}
-
-function normalizeBarcode(value: string | null | undefined): string | null {
-  const trimmed = value?.trim()
-  return trimmed ? trimmed : null
-}
-
-function barcodesMatch(a: string, b: string): boolean {
-  const normA = a.trim().toLowerCase()
-  const normB = b.trim().toLowerCase()
-  if (normA === normB) return true
-
-  // Match numeric barcodes ignoring leading zero differences (e.g. UPC vs EAN-13)
-  if (/^\d+$/.test(normA) && /^\d+$/.test(normB)) {
-    const strippedA = normA.replace(/^0+/, "")
-    const strippedB = normB.replace(/^0+/, "")
-    return strippedA !== "" && strippedA === strippedB
-  }
-
-  return false
-}
-
 async function findDuplicateActiveProduct(
   supabase: Awaited<ReturnType<typeof createClient>>,
   businessId: string,
@@ -106,17 +89,23 @@ async function findDuplicateActiveProduct(
 
   if (!activeProducts) return null
 
-  const normalizedTargetName = normalizeProductName(name).toLowerCase()
+  const targetNameKey = normalizeProductNameKey(name)
+  const targetBarcodeKey = barcode ? normalizeBarcodeKey(barcode) : ""
   const excluded = new Set(excludeProductIds)
 
   for (const existing of activeProducts) {
     if (excluded.has(existing.id)) continue
 
-    if (barcode && existing.barcode && barcodesMatch(existing.barcode, barcode)) {
+    if (
+      targetBarcodeKey &&
+      barcode &&
+      existing.barcode &&
+      barcodesMatch(existing.barcode, barcode)
+    ) {
       return `Ya existe un producto activo con ese código de barras ("${existing.name}").`
     }
 
-    if (normalizeProductName(existing.name).toLowerCase() === normalizedTargetName) {
+    if (targetNameKey && normalizeProductNameKey(existing.name) === targetNameKey) {
       return `Ya existe un producto activo llamado "${existing.name}" en este comercio.`
     }
   }
@@ -167,8 +156,8 @@ export async function createProductAction(input: ProductInput, businessId: strin
     return { error: "No autenticado" }
   }
 
-  const normalizedName = normalizeProductName(parsed.data.name)
-  const barcode = normalizeBarcode(parsed.data.barcode)
+  const normalizedName = normalizeProductNameForDisplay(parsed.data.name)
+  const barcode = normalizeBarcodeForStorage(parsed.data.barcode)
 
   const duplicateError = await findDuplicateActiveProduct(
     supabase,
@@ -293,8 +282,8 @@ export async function updateProductAction(
     return { error: "No autenticado" }
   }
 
-  const normalizedName = normalizeProductName(parsed.data.name)
-  const barcode = normalizeBarcode(parsed.data.barcode)
+  const normalizedName = normalizeProductNameForDisplay(parsed.data.name)
+  const barcode = normalizeBarcodeForStorage(parsed.data.barcode)
 
   const duplicateError = await findDuplicateActiveProduct(
     supabase,
@@ -553,12 +542,112 @@ export async function importProductsAction(businessId: string, rows: Spreadsheet
     return { error: "No autenticado" }
   }
 
+  const normalizedRows: SpreadsheetProductRow[] = []
+  const seenNamesInBatch = new Map<string, string>()
+  const seenBarcodesInBatch = new Map<string, string>()
+
+  for (const row of rows) {
+    const displayName = normalizeProductNameForDisplay(row.name || "")
+    const nameKey = normalizeProductNameKey(displayName)
+    if (!displayName || !nameKey) {
+      continue
+    }
+
+    const barcode = normalizeBarcodeForStorage(row.barcode)
+    const barcodeKey = barcode ? normalizeBarcodeKey(barcode) : ""
+
+    const existingBatchName = seenNamesInBatch.get(nameKey)
+    if (existingBatchName) {
+      return {
+        error: `El archivo contiene productos duplicados por nombre ("${displayName}" y "${existingBatchName}"). Corregilo antes de importar.`,
+      }
+    }
+
+    if (barcodeKey) {
+      const existingBatchBarcodeOwner = seenBarcodesInBatch.get(barcodeKey)
+      if (existingBatchBarcodeOwner) {
+        return {
+          error: `El archivo contiene códigos de barras duplicados ("${barcode}" en "${displayName}" y "${existingBatchBarcodeOwner}"). Corregilo antes de importar.`,
+        }
+      }
+      seenBarcodesInBatch.set(barcodeKey, displayName)
+    }
+
+    seenNamesInBatch.set(nameKey, displayName)
+    normalizedRows.push({
+      ...row,
+      name: displayName,
+      barcode,
+    })
+  }
+
+  if (normalizedRows.length === 0) {
+    return { error: "No hay productos válidos para importar" }
+  }
+
+  // Validate against existing active products to prevent cross-product collisions
+  const { data: activeProducts } = await supabase
+    .from("products")
+    .select("id, name, barcode")
+    .eq("business_id", businessId)
+    .eq("is_active", true)
+    .limit(5000)
+
+  if (activeProducts && activeProducts.length > 0) {
+    const existingByNameKey = new Map<string, { id: string; name: string; barcode: string | null }>()
+    const existingByBarcodeKey = new Map<string, { id: string; name: string; barcode: string | null }>()
+
+    for (const prod of activeProducts) {
+      const nameKey = normalizeProductNameKey(prod.name)
+      if (nameKey && !existingByNameKey.has(nameKey)) {
+        existingByNameKey.set(nameKey, prod)
+      }
+      if (prod.barcode) {
+        const barcodeKey = normalizeBarcodeKey(prod.barcode)
+        if (barcodeKey && !existingByBarcodeKey.has(barcodeKey)) {
+          existingByBarcodeKey.set(barcodeKey, prod)
+        }
+      }
+    }
+
+    const matchedExistingTargets = new Map<string, string>()
+
+    for (const row of normalizedRows) {
+      const nameKey = normalizeProductNameKey(row.name)
+      const barcodeKey = row.barcode ? normalizeBarcodeKey(row.barcode) : ""
+      const matchByBarcode = barcodeKey ? existingByBarcodeKey.get(barcodeKey) : undefined
+      const matchByName = nameKey ? existingByNameKey.get(nameKey) : undefined
+
+      if (matchByBarcode && matchByName && matchByBarcode.id !== matchByName.id) {
+        return {
+          error: `Conflicto al importar "${row.name}": el código de barras ya pertenece a "${matchByBarcode.name}" y el nombre coincide con "${matchByName.name}".`,
+        }
+      }
+
+      const target = matchByBarcode ?? matchByName
+      if (target) {
+        const previousRowName = matchedExistingTargets.get(target.id)
+        if (previousRowName) {
+          return {
+            error: `Dos filas del archivo ("${previousRowName}" y "${row.name}") coinciden con el mismo producto existente ("${target.name}").`,
+          }
+        }
+        matchedExistingTargets.set(target.id, row.name)
+      }
+    }
+  }
+
   const { data, error } = await supabase.rpc("batch_import_products", {
     p_business_id: businessId,
-    p_rows: rows as unknown as Json,
+    p_rows: normalizedRows as unknown as Json,
   })
 
   if (error) {
+    if (error.code === "23505") {
+      return {
+        error: "La importación contiene un nombre o código de barras que ya existe en otro producto activo.",
+      }
+    }
     return { error: error.message || "Error al importar productos" }
   }
 

@@ -38,6 +38,13 @@ import {
 import { ProductInput, SpreadsheetProductRow } from "@/lib/validations/product"
 import { getBusinessTheme, BusinessTheme } from "@/lib/theme/business-theme"
 import { handleFormEnterNavigation } from "@/lib/utils/form-keyboard"
+import {
+  barcodesMatch,
+  normalizeBarcodeForStorage,
+  normalizeBarcodeKey,
+  normalizeProductNameForDisplay,
+  normalizeProductNameKey,
+} from "@/lib/utils/product-normalization"
 
 export interface ProductRecord {
   id: string
@@ -1089,26 +1096,17 @@ function ProductFormModal({
     product: ProductRecord
     reason: "barcode" | "name"
   } | null>(() => {
-    const normBarcode = barcode.trim().toLowerCase()
-    const normName = name.trim().replace(/\s+/g, " ").toLowerCase()
+    const normBarcodeKey = normalizeBarcodeKey(barcode)
+    const normNameKey = normalizeProductNameKey(name)
 
     for (const item of existingProducts) {
       if (product && item.id === product.id) continue
 
-      if (normBarcode && item.barcode) {
-        const itemCode = item.barcode.trim().toLowerCase()
-        const exactMatch = itemCode === normBarcode
-        const numericMatch =
-          /^\d+$/.test(normBarcode) &&
-          /^\d+$/.test(itemCode) &&
-          normBarcode.replace(/^0+/, "") !== "" &&
-          normBarcode.replace(/^0+/, "") === itemCode.replace(/^0+/, "")
-        if (exactMatch || numericMatch) {
-          return { product: item, reason: "barcode" }
-        }
+      if (normBarcodeKey && item.barcode && barcodesMatch(item.barcode, barcode)) {
+        return { product: item, reason: "barcode" }
       }
 
-      if (normName && item.name.trim().replace(/\s+/g, " ").toLowerCase() === normName) {
+      if (normNameKey && normalizeProductNameKey(item.name) === normNameKey) {
         return { product: item, reason: "name" }
       }
     }
@@ -1146,8 +1144,8 @@ function ProductFormModal({
     setError(null)
 
     const payload: ProductInput = {
-      name: name.trim(),
-      barcode: barcode.trim() || null,
+      name: normalizeProductNameForDisplay(name),
+      barcode: normalizeBarcodeForStorage(barcode),
       category_id: categoryId || null,
       supplier_id: supplierId || null,
       sale_unit: saleUnit,
@@ -1809,16 +1807,18 @@ function BulkImportModal({
         // Map flexible column names to standard keys
         const rows: SpreadsheetProductRow[] = rawJson
           .map((row) => {
-            const name = String(
-              row.Nombre || row.nombre || row.Producto || row.name || ""
-            ).trim()
+            const name = normalizeProductNameForDisplay(
+              String(row.Nombre || row.nombre || row.Producto || row.name || "")
+            )
             const rawBarcode =
               row.CodigoDeBarras ||
               row.codigo ||
               row.barcode ||
               row.Barcode ||
               row["Código de Barras"]
-            const barcode = rawBarcode ? String(rawBarcode).trim() : null
+            const barcode = normalizeBarcodeForStorage(
+              rawBarcode != null ? String(rawBarcode) : null
+            )
             const rawCategory =
               row.Categoria || row.categoria || row.category
             const category = rawCategory ? String(rawCategory).trim() : null

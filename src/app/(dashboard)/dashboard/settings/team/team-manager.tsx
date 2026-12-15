@@ -20,6 +20,7 @@ import {
   createInvitationAction,
   revokeInvitationAction,
   removeTeamMemberAction,
+  updateTeamMemberRoleAction,
 } from "./actions"
 import { handleFormEnterNavigation } from "@/lib/utils/form-keyboard"
 
@@ -29,6 +30,7 @@ export interface MemberRecord {
   role: string
   created_at: string
   email?: string
+  full_name?: string | null
 }
 
 export interface InvitationRecord {
@@ -46,6 +48,8 @@ interface TeamManagerProps {
   initialInvitations: InvitationRecord[]
   businessId: string
   currentUserId: string
+  canManageAllRoles: boolean
+  isPlatformAdmin: boolean
 }
 
 export function TeamManager({
@@ -53,6 +57,8 @@ export function TeamManager({
   initialInvitations,
   businessId,
   currentUserId,
+  canManageAllRoles,
+  isPlatformAdmin,
 }: TeamManagerProps) {
   const [members, setMembers] = useState<MemberRecord[]>(initialMembers)
   const [invitations, setInvitations] = useState<InvitationRecord[]>(initialInvitations)
@@ -97,8 +103,12 @@ export function TeamManager({
     e.preventDefault()
     if (!emailInput.trim()) return
 
+    const effectiveRole: "manager" | "cashier" = canManageAllRoles
+      ? roleInput
+      : "cashier"
+
     startTransition(async () => {
-      const res = await createInvitationAction(businessId, emailInput.trim(), roleInput)
+      const res = await createInvitationAction(businessId, emailInput.trim(), effectiveRole)
       if (res.error) {
         showNotification(res.error, true)
       } else {
@@ -125,8 +135,28 @@ export function TeamManager({
     })
   }
 
+  const handleRoleChange = async (
+    member: MemberRecord,
+    newRole: "manager" | "cashier"
+  ) => {
+    if (member.role === newRole) return
+
+    startTransition(async () => {
+      const res = await updateTeamMemberRoleAction(member.id, businessId, newRole)
+      if (res.error) {
+        showNotification(res.error, true)
+      } else {
+        setMembers((prev) =>
+          prev.map((m) => (m.id === member.id ? { ...m, role: newRole } : m))
+        )
+        const roleLabel = newRole === "manager" ? "Encargado" : "Cajero"
+        showNotification(`Rol actualizado a ${roleLabel}`)
+      }
+    })
+  }
+
   const handleRemoveMember = async (member: MemberRecord) => {
-    if (!confirm(`¿Desvincular a este miembro del negocio?`)) return
+    if (!confirm("¿Desvincular a este miembro del negocio?")) return
 
     startTransition(async () => {
       const res = await removeTeamMemberAction(member.id, businessId)
@@ -197,9 +227,16 @@ export function TeamManager({
       {/* Header and Invite Trigger */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-[#1F1F1F]">
-            Equipo y Permisos (RBAC)
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-black tracking-tight text-[#1F1F1F]">
+              Equipo y Permisos (RBAC)
+            </h1>
+            {isPlatformAdmin && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-700 border border-amber-500/30">
+                Soporte
+              </span>
+            )}
+          </div>
           <p className="text-xs text-neutral-400 mt-0.5">
             Administrá cajeros y encargados. Los cajeros no pueden ver costos, márgenes ni reportes.
           </p>
@@ -209,12 +246,13 @@ export function TeamManager({
           onClick={() => {
             setCreatedInviteUrl(null)
             setEmailInput("")
+            setRoleInput("cashier")
             setIsInviteModalOpen(true)
           }}
           className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-neutral-950 font-bold text-xs shadow-md shadow-amber-500/20 flex items-center gap-2 transition-all"
         >
           <UserPlus className="w-4 h-4 stroke-[3]" />
-          <span>+ Invitar Empleado</span>
+          <span>{canManageAllRoles ? "+ Invitar Empleado" : "+ Invitar Cajero"}</span>
         </button>
       </div>
 
@@ -235,7 +273,7 @@ export function TeamManager({
                 <th className="py-3 px-4">Usuario / Email</th>
                 <th className="py-3 px-4">Rol Asignado</th>
                 <th className="py-3 px-4">Fecha de Ingreso</th>
-                <th className="py-3 px-4 text-right">Acción</th>
+                {canManageAllRoles && <th className="py-3 px-4 text-right">Acción</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-800/60">
@@ -244,15 +282,24 @@ export function TeamManager({
                 const BadgeIcon = badge.icon
                 const isSelf = m.user_id === currentUserId
                 const isOwner = m.role === "owner"
+                const canModifyMember = canManageAllRoles && !isOwner && !isSelf
+                const displayInitial = (m.full_name || m.email || "U").charAt(0).toUpperCase()
+                const primaryLabel = m.full_name || m.email || `Usuario #${m.user_id.substring(0, 8)}`
+                const showSecondaryEmail = Boolean(m.full_name && m.email)
 
                 return (
                   <tr key={m.id} className="hover:bg-neutral-100/40 transition-colors">
-                    <td className="py-3.5 px-4 font-medium text-[#1F1F1F] flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-full bg-[#FE9820]/10 border border-[#FE9820]/20 flex items-center justify-center text-xs font-bold text-[#FE9820]">
-                        {(m.email || "U").charAt(0).toUpperCase()}
+                    <td className="py-3.5 px-4 font-medium text-[#1F1F1F] flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-full bg-[#FE9820]/10 border border-[#FE9820]/20 flex items-center justify-center text-xs font-bold text-[#FE9820] flex-shrink-0">
+                        {displayInitial}
                       </div>
-                      <div>
-                        <p>{m.email || `Usuario #${m.user_id.substring(0, 8)}`}</p>
+                      <div className="min-w-0">
+                        <p className="truncate">{primaryLabel}</p>
+                        {showSecondaryEmail && (
+                          <p className="text-xs text-neutral-500 font-normal truncate">
+                            {m.email}
+                          </p>
+                        )}
                         {isSelf && (
                           <span className="text-[10px] text-amber-500 font-semibold">
                             (Tu cuenta actual)
@@ -262,32 +309,49 @@ export function TeamManager({
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ${badge.color}`}
-                      >
-                        <BadgeIcon className="w-3.5 h-3.5" />
-                        <span>{badge.label}</span>
-                      </span>
+                      {canModifyMember ? (
+                        <select
+                          aria-label={`Cambiar rol de ${m.email || primaryLabel}`}
+                          value={m.role === "manager" ? "manager" : "cashier"}
+                          disabled={isPending}
+                          onChange={(e) =>
+                            handleRoleChange(m, e.target.value as "manager" | "cashier")
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-neutral-50 border border-neutral-200 text-xs font-semibold text-neutral-800 focus:outline-none focus:border-[#FE9820] disabled:opacity-50"
+                        >
+                          <option value="cashier">Cajero</option>
+                          <option value="manager">Encargado</option>
+                        </select>
+                      ) : (
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ${badge.color}`}
+                        >
+                          <BadgeIcon className="w-3.5 h-3.5" />
+                          <span>{badge.label}</span>
+                        </span>
+                      )}
                     </td>
 
                     <td className="py-3.5 px-4 text-xs text-neutral-400">
                       {formatDate(m.created_at)}
                     </td>
 
-                    <td className="py-3.5 px-4 text-right">
-                      {!isOwner && !isSelf ? (
-                        <button
-                          onClick={() => handleRemoveMember(m)}
-                          disabled={isPending}
-                          title="Desvincular miembro"
-                          className="p-1.5 rounded-lg text-neutral-500 hover:text-red-400 hover:bg-neutral-100 transition-colors"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      ) : (
-                        <span className="text-xs text-neutral-600">-</span>
-                      )}
-                    </td>
+                    {canManageAllRoles && (
+                      <td className="py-3.5 px-4 text-right">
+                        {canModifyMember ? (
+                          <button
+                            onClick={() => handleRemoveMember(m)}
+                            disabled={isPending}
+                            title="Desvincular miembro"
+                            className="p-1.5 rounded-lg text-neutral-500 hover:text-red-400 hover:bg-neutral-100 transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        ) : (
+                          <span className="text-xs text-neutral-600">-</span>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 )
               })}
@@ -321,6 +385,7 @@ export function TeamManager({
                 {invitations.map((inv) => {
                   const badge = getRoleBadge(inv.role)
                   const isCopied = copiedToken === inv.token
+                  const canRevoke = canManageAllRoles || inv.role === "cashier"
 
                   return (
                     <tr key={inv.id} className="hover:bg-neutral-100/40 transition-colors">
@@ -335,28 +400,36 @@ export function TeamManager({
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <button
-                          onClick={() => handleCopyLink(inv.token)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neutral-50 border border-neutral-200 hover:border-neutral-300 text-xs font-mono text-neutral-700 transition-colors"
-                        >
-                          {isCopied ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-400" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5 text-neutral-500" />
-                          )}
-                          <span>{isCopied ? "¡Copiado!" : "Copiar Enlace"}</span>
-                        </button>
+                        {canRevoke ? (
+                          <button
+                            onClick={() => handleCopyLink(inv.token)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neutral-50 border border-neutral-200 hover:border-neutral-300 text-xs font-mono text-neutral-700 transition-colors"
+                          >
+                            {isCopied ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-400" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5 text-neutral-500" />
+                            )}
+                            <span>{isCopied ? "¡Copiado!" : "Copiar Enlace"}</span>
+                          </button>
+                        ) : (
+                          <span className="text-xs text-neutral-400">-</span>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4 text-right">
-                        <button
-                          onClick={() => handleRevokeInvite(inv.id)}
-                          disabled={isPending}
-                          title="Revocar invitación"
-                          className="p-1.5 rounded-lg text-neutral-500 hover:text-red-400 hover:bg-neutral-100 transition-colors text-xs"
-                        >
-                          Revocar
-                        </button>
+                        {canRevoke ? (
+                          <button
+                            onClick={() => handleRevokeInvite(inv.id)}
+                            disabled={isPending}
+                            title="Revocar invitación"
+                            className="p-1.5 rounded-lg text-neutral-500 hover:text-red-400 hover:bg-neutral-100 transition-colors text-xs"
+                          >
+                            Revocar
+                          </button>
+                        ) : (
+                          <span className="text-xs text-neutral-400">-</span>
+                        )}
                       </td>
                     </tr>
                   )
@@ -386,7 +459,7 @@ export function TeamManager({
 
             {createdInviteUrl ? (
               <div className="space-y-4 py-2">
-                <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs space-y-1">
+                <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 text-xs space-y-1">
                   <p className="font-bold">¡Invitación generada con éxito!</p>
                   <p>Compartile este enlace a tu empleado para que se sume al negocio:</p>
                 </div>
@@ -441,17 +514,22 @@ export function TeamManager({
                     Rol en el Negocio
                   </label>
                   <select
-                    value={roleInput}
+                    value={canManageAllRoles ? roleInput : "cashier"}
                     onChange={(e) => setRoleInput(e.target.value as "manager" | "cashier")}
                     className="w-full px-3 py-2.5 rounded-xl bg-neutral-50 border border-neutral-200 text-xs text-neutral-800 focus:outline-none focus:border-[#FE9820]"
                   >
                     <option value="cashier">
                       Cajero (Solo cobra en POS y opera caja; costos ocultos)
                     </option>
-                    <option value="manager">
+                    <option value="manager" disabled={!canManageAllRoles}>
                       Encargado (Administra catálogo, costos, inventario y movimientos)
                     </option>
                   </select>
+                  {!canManageAllRoles && (
+                    <p className="text-[11px] text-neutral-500 mt-1.5">
+                      Solo el dueño o soporte puede invitar encargados.
+                    </p>
+                  )}
                 </div>
 
                 <div className="pt-3 border-t border-neutral-200 flex items-center justify-end gap-2">

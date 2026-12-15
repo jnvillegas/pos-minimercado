@@ -313,6 +313,16 @@ isOneToOne: false
 "is_business_member":
 { Args: { "p_business_id": string }; Returns: boolean
                            },
+"list_business_team_members":
+{ Args: { "p_business_id": string }; Returns: {
+              "created_at": string,
+              "email": string,
+              "full_name": string | null,
+              "id": string,
+              "role": string,
+              "user_id": string
+            }[]
+                           },
 "open_cash_shift":
 { Args: { "p_business_id": string,"p_initial_cash": number }; Returns: {
               "actual_cash": number | null,
@@ -335,7 +345,10 @@ isOneToOne: false
         to: "cash_shifts"
         isOneToOne: true
         isSetofReturn: false
-      } }
+      } },
+"update_business_member_role":
+{ Args: { "p_business_id": string,"p_member_id": string,"p_new_role": string }; Returns: Json
+                           }
           }
           Enums: {
             [_ in never]: never

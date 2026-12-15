@@ -2,6 +2,7 @@ import { cache } from "react"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
+import { isUserPlatformAdmin } from "@/lib/auth/platform-admin"
 
 export interface ActiveBusinessContext {
   user: {
@@ -41,13 +42,9 @@ export const getActiveBusinessContext = cache(
     )?.value
 
     // Run platform admin check, normal tenant membership lookup, and optional support business lookup in parallel
-    const [{ data: adminRecord }, membersRes, targetBusinessRes] =
+    const [isPlatformAdmin, membersRes, targetBusinessRes] =
       await Promise.all([
-        supabase
-          .from("platform_admins")
-          .select("role")
-          .eq("user_id", user.id)
-          .maybeSingle(),
+        isUserPlatformAdmin(supabase, user),
         supabase
           .from("business_members")
           .select(`
@@ -70,13 +67,6 @@ export const getActiveBusinessContext = cache(
               .maybeSingle()
           : Promise.resolve({ data: null }),
       ])
-
-    const isOwnerEmail =
-      user.email === "dueño@minimercado.com" ||
-      user.email === "jnvillegas86@gmail.com" ||
-      user.email === "jnvillegas85@gmail.com"
-
-    const isPlatformAdmin = Boolean(adminRecord || isOwnerEmail)
 
     // Support Mode: impersonating a client business as platform admin
     if (supportBusinessId && isPlatformAdmin && targetBusinessRes.data) {

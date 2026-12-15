@@ -16,20 +16,18 @@ export default async function TeamSettingsPage() {
   const { user, business, role, isPlatformAdmin } =
     await getActiveBusinessContext()
 
-  // RBAC: strictly owner (or platform admin) only (avoids redundant auth/DB round-trips)
-  if (!isPlatformAdmin && role !== "owner") {
+  // RBAC: allow platform admins, owners, and managers; redirect cashiers
+  if (!isPlatformAdmin && role !== "owner" && role !== "manager") {
     redirect("/dashboard")
   }
 
   const supabase = await createClient()
 
-  // Fetch all members and pending invitations of this business in parallel
-  const [{ data: rawMembers }, { data: rawInvitations }] = await Promise.all([
-    supabase
-      .from("business_members")
-      .select("id, user_id, role, created_at")
-      .eq("business_id", business.id)
-      .order("created_at", { ascending: true }),
+  // Fetch team members (via RPC for real emails/names, with graceful fallback) and pending invitations in parallel
+  const [rpcMembersRes, invitationsRes] = await Promise.all([
+    supabase.rpc("list_business_team_members", {
+      p_business_id: business.id,
+    }),
     supabase
       .from("business_invitations")
       .select("id, email, role, token, status, created_at, expires_at")
@@ -38,15 +36,36 @@ export default async function TeamSettingsPage() {
       .order("created_at", { ascending: false }),
   ])
 
-  const teamMembers: MemberRecord[] = (rawMembers || []).map((m) => ({
-    id: m.id,
-    user_id: m.user_id,
-    role: m.role,
-    created_at: m.created_at,
-    email: m.user_id === user.id ? user.email : undefined,
-  }))
+  let teamMembers: MemberRecord[] = []
 
-  const teamInvitations: InvitationRecord[] = (rawInvitations || []).map((inv) => ({
+  if (!rpcMembersRes.error && Array.isArray(rpcMembersRes.data)) {
+    teamMembers = rpcMembersRes.data.map((m) => ({
+      id: m.id,
+      user_id: m.user_id,
+      role: m.role,
+      created_at: m.created_at,
+      email: m.email || (m.user_id === user.id ? user.email : undefined),
+      full_name: m.full_name || null,
+    }))
+  } else {
+    // Graceful fallback if the RPC migration has not been applied yet
+    const { data: rawMembers } = await supabase
+      .from("business_members")
+      .select("id, user_id, role, created_at")
+      .eq("business_id", business.id)
+      .order("created_at", { ascending: true })
+
+    teamMembers = (rawMembers || []).map((m) => ({
+      id: m.id,
+      user_id: m.user_id,
+      role: m.role,
+      created_at: m.created_at,
+      email: m.user_id === user.id ? user.email : undefined,
+      full_name: null,
+    }))
+  }
+
+  const teamInvitations: InvitationRecord[] = (invitationsRes.data || []).map((inv) => ({
     id: inv.id,
     email: inv.email,
     role: inv.role,
@@ -56,12 +75,16 @@ export default async function TeamSettingsPage() {
     expires_at: inv.expires_at,
   }))
 
+  const canManageAllRoles = isPlatformAdmin || role === "owner"
+
   return (
     <TeamManager
       initialMembers={teamMembers}
       initialInvitations={teamInvitations}
       businessId={business.id}
       currentUserId={user.id}
+      canManageAllRoles={canManageAllRoles}
+      isPlatformAdmin={isPlatformAdmin}
     />
   )
 }

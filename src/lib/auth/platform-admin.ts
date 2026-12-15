@@ -10,6 +10,39 @@ export interface CachedPlatformMetrics {
   total_products: number
 }
 
+const BOOTSTRAP_PLATFORM_ADMIN_EMAILS = new Set([
+  "dueño@minimercado.com",
+  "jnvillegas86@gmail.com",
+  "jnvillegas85@gmail.com",
+])
+
+export async function isUserPlatformAdmin(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  user: { id: string; email?: string | null }
+): Promise<boolean> {
+  const { data: adminRecord } = await supabase
+    .from("platform_admins")
+    .select("role")
+    .eq("user_id", user.id)
+    .maybeSingle()
+
+  if (adminRecord) {
+    return true
+  }
+
+  const normalizedEmail = user.email?.toLowerCase() || ""
+  if (BOOTSTRAP_PLATFORM_ADMIN_EMAILS.has(normalizedEmail)) {
+    try {
+      await supabase.rpc("is_platform_admin")
+    } catch {
+      // Ignore background registration error
+    }
+    return true
+  }
+
+  return false
+}
+
 export const requirePlatformAdmin = cache(async () => {
   const supabase = await createClient()
   const {
@@ -28,10 +61,9 @@ export const requirePlatformAdmin = cache(async () => {
     .maybeSingle()
 
   // Fallback for initial platform bootstrap
-  const isOwnerEmail =
-    user.email === "dueño@minimercado.com" ||
-    user.email === "jnvillegas86@gmail.com" ||
-    user.email === "jnvillegas85@gmail.com"
+  const isOwnerEmail = BOOTSTRAP_PLATFORM_ADMIN_EMAILS.has(
+    user.email?.toLowerCase() || ""
+  )
 
   if (!adminRecord && !isOwnerEmail) {
     redirect("/dashboard")

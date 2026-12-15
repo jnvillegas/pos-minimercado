@@ -46,6 +46,10 @@ export default async function TeamSettingsPage() {
       created_at: m.created_at,
       email: m.email || (m.user_id === user.id ? user.email : undefined),
       full_name: m.full_name || null,
+      display_name: m.display_name || null,
+      phone: m.phone || null,
+      notes: m.notes || null,
+      last_sign_in_at: m.last_sign_in_at || null,
     }))
   } else {
     // Graceful fallback if the RPC migration has not been applied yet
@@ -62,6 +66,10 @@ export default async function TeamSettingsPage() {
       created_at: m.created_at,
       email: m.user_id === user.id ? user.email : undefined,
       full_name: null,
+      display_name: null,
+      phone: null,
+      notes: null,
+      last_sign_in_at: null,
     }))
   }
 
@@ -76,13 +84,16 @@ export default async function TeamSettingsPage() {
   }))
 
   const canManageAllRoles = isPlatformAdmin || role === "owner"
+  const initialNowIso = new Date().toISOString()
 
   return (
     <TeamManager
       initialMembers={teamMembers}
       initialInvitations={teamInvitations}
+      initialNowIso={initialNowIso}
       businessId={business.id}
       currentUserId={user.id}
+      currentUserRole={role}
       canManageAllRoles={canManageAllRoles}
       isPlatformAdmin={isPlatformAdmin}
     />

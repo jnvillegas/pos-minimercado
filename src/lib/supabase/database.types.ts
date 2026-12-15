@@ -45,14 +45,14 @@ isOneToOne: false
                   ]
                 },"business_members": {
                   Row: {
-                    "business_id": string,"created_at": string,"id": string,"role": string,"user_id": string
+                    "business_id": string,"created_at": string,"display_name": string | null,"id": string,"notes": string | null,"phone": string | null,"role": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "business_id": string,"created_at"?: string,"id"?: string,"role": string,"user_id": string
+                    "business_id": string,"created_at"?: string,"display_name"?: string | null,"id"?: string,"notes"?: string | null,"phone"?: string | null,"role": string,"user_id": string
                   }
                   Update: {
-                    "business_id"?: string,"created_at"?: string,"id"?: string,"role"?: string,"user_id"?: string
+                    "business_id"?: string,"created_at"?: string,"display_name"?: string | null,"id"?: string,"notes"?: string | null,"phone"?: string | null,"role"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -316,9 +316,13 @@ isOneToOne: false
 "list_business_team_members":
 { Args: { "p_business_id": string }; Returns: {
               "created_at": string,
-              "email": string,
+              "display_name": string | null,
+              "email": string | null,
               "full_name": string | null,
               "id": string,
+              "last_sign_in_at": string | null,
+              "notes": string | null,
+              "phone": string | null,
               "role": string,
               "user_id": string
             }[]
@@ -346,6 +350,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"update_business_member_details":
+{ Args: { "p_business_id": string,"p_display_name": string | null,"p_member_id": string,"p_notes": string | null,"p_phone": string | null }; Returns: Json
+                           },
 "update_business_member_role":
 { Args: { "p_business_id": string,"p_member_id": string,"p_new_role": string }; Returns: Json
                            }

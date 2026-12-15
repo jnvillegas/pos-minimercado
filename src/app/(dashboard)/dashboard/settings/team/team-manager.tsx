@@ -15,12 +15,19 @@ import {
   Mail,
   Link as LinkIcon,
   Crown,
+  Pencil,
+  Eye,
+  Phone,
+  FileText,
+  Clock,
+  UserCog,
 } from "lucide-react"
 import {
   createInvitationAction,
   revokeInvitationAction,
   removeTeamMemberAction,
   updateTeamMemberRoleAction,
+  updateTeamMemberDetailsAction,
 } from "./actions"
 import { handleFormEnterNavigation } from "@/lib/utils/form-keyboard"
 
@@ -31,6 +38,10 @@ export interface MemberRecord {
   created_at: string
   email?: string
   full_name?: string | null
+  display_name?: string | null
+  phone?: string | null
+  notes?: string | null
+  last_sign_in_at?: string | null
 }
 
 export interface InvitationRecord {
@@ -46,8 +57,10 @@ export interface InvitationRecord {
 interface TeamManagerProps {
   initialMembers: MemberRecord[]
   initialInvitations: InvitationRecord[]
+  initialNowIso: string
   businessId: string
   currentUserId: string
+  currentUserRole: string | null
   canManageAllRoles: boolean
   isPlatformAdmin: boolean
 }
@@ -55,8 +68,10 @@ interface TeamManagerProps {
 export function TeamManager({
   initialMembers,
   initialInvitations,
+  initialNowIso,
   businessId,
   currentUserId,
+  currentUserRole,
   canManageAllRoles,
   isPlatformAdmin,
 }: TeamManagerProps) {
@@ -69,6 +84,12 @@ export function TeamManager({
   const [roleInput, setRoleInput] = useState<"manager" | "cashier">("cashier")
   const [createdInviteUrl, setCreatedInviteUrl] = useState<string | null>(null)
   const [copiedToken, setCopiedToken] = useState<string | null>(null)
+
+  // Member Details Modal
+  const [selectedMember, setSelectedMember] = useState<MemberRecord | null>(null)
+  const [detailDisplayName, setDetailDisplayName] = useState("")
+  const [detailPhone, setDetailPhone] = useState("")
+  const [detailNotes, setDetailNotes] = useState("")
 
   // Transitions & Feedback
   const [isPending, startTransition] = useTransition()
@@ -85,10 +106,35 @@ export function TeamManager({
     }
   }
 
+  const [referenceNowMs] = useState(() => new Date(initialNowIso).getTime())
+
   const formatDate = (dateStr: string) => {
     return new Intl.DateTimeFormat("es-AR", {
       dateStyle: "medium",
+      timeZone: "America/Argentina/Buenos_Aires",
     }).format(new Date(dateStr))
+  }
+
+  const formatDateTime = (dateStr: string) => {
+    return new Intl.DateTimeFormat("es-AR", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "America/Argentina/Buenos_Aires",
+    }).format(new Date(dateStr))
+  }
+
+  const canEditMemberDetails = (member: MemberRecord) => {
+    return (
+      canManageAllRoles ||
+      (currentUserRole === "manager" && member.role === "cashier")
+    )
+  }
+
+  const openMemberDetailModal = (member: MemberRecord) => {
+    setSelectedMember(member)
+    setDetailDisplayName(member.display_name || "")
+    setDetailPhone(member.phone || "")
+    setDetailNotes(member.notes || "")
   }
 
   const handleCopyLink = (token: string) => {
@@ -113,7 +159,15 @@ export function TeamManager({
         showNotification(res.error, true)
       } else {
         const invite = res.data as InvitationRecord
-        setInvitations((prev) => [invite, ...prev])
+        const replacedId = res.replacedInviteId
+        setInvitations((prev) => [
+          invite,
+          ...prev.filter(
+            (i) =>
+              i.id !== replacedId &&
+              i.email.toLowerCase() !== invite.email.toLowerCase()
+          ),
+        ])
         const link = `${window.location.origin}/invite/${invite.token}`
         setCreatedInviteUrl(link)
         showNotification(`Invitación generada para ${invite.email}`)
@@ -165,6 +219,43 @@ export function TeamManager({
       } else {
         setMembers((prev) => prev.filter((m) => m.id !== member.id))
         showNotification("Miembro desvinculado correctamente")
+      }
+    })
+  }
+
+  const handleSaveMemberDetails = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedMember) return
+
+    startTransition(async () => {
+      const res = await updateTeamMemberDetailsAction(
+        businessId,
+        selectedMember.id,
+        {
+          display_name: detailDisplayName,
+          phone: detailPhone,
+          notes: detailNotes,
+        }
+      )
+
+      if (res.error) {
+        showNotification(res.error, true)
+      } else if (res.data) {
+        const updatedFields = res.data
+        setMembers((prev) =>
+          prev.map((m) =>
+            m.id === selectedMember.id
+              ? {
+                  ...m,
+                  display_name: updatedFields.display_name,
+                  phone: updatedFields.phone,
+                  notes: updatedFields.notes,
+                }
+              : m
+          )
+        )
+        setSelectedMember(null)
+        showNotification("Detalles del miembro actualizados")
       }
     })
   }
@@ -273,7 +364,7 @@ export function TeamManager({
                 <th className="py-3 px-4">Usuario / Email</th>
                 <th className="py-3 px-4">Rol Asignado</th>
                 <th className="py-3 px-4">Fecha de Ingreso</th>
-                {canManageAllRoles && <th className="py-3 px-4 text-right">Acción</th>}
+                <th className="py-3 px-4 text-right">Acción</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-800/60">
@@ -283,28 +374,59 @@ export function TeamManager({
                 const isSelf = m.user_id === currentUserId
                 const isOwner = m.role === "owner"
                 const canModifyMember = canManageAllRoles && !isOwner && !isSelf
-                const displayInitial = (m.full_name || m.email || "U").charAt(0).toUpperCase()
-                const primaryLabel = m.full_name || m.email || `Usuario #${m.user_id.substring(0, 8)}`
-                const showSecondaryEmail = Boolean(m.full_name && m.email)
+                const canEditDetails = canEditMemberDetails(m)
+                const primaryLabel =
+                  m.display_name ||
+                  m.full_name ||
+                  m.email ||
+                  `Usuario #${m.user_id.substring(0, 8)}`
+                const displayInitial = primaryLabel.charAt(0).toUpperCase()
+                const showSecondaryEmail = Boolean(m.email && m.email !== primaryLabel)
 
                 return (
                   <tr key={m.id} className="hover:bg-neutral-100/40 transition-colors">
-                    <td className="py-3.5 px-4 font-medium text-[#1F1F1F] flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-[#FE9820]/10 border border-[#FE9820]/20 flex items-center justify-center text-xs font-bold text-[#FE9820] flex-shrink-0">
+                    <td className="py-3.5 px-4 font-medium text-[#1F1F1F] flex items-start gap-2.5">
+                      <div className="w-8 h-8 rounded-full bg-[#FE9820]/10 border border-[#FE9820]/20 flex items-center justify-center text-xs font-bold text-[#FE9820] flex-shrink-0 mt-0.5">
                         {displayInitial}
                       </div>
-                      <div className="min-w-0">
-                        <p className="truncate">{primaryLabel}</p>
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p className="truncate">{primaryLabel}</p>
+                          {isSelf && (
+                            <span className="text-[10px] text-amber-500 font-semibold">
+                              (Tu cuenta actual)
+                            </span>
+                          )}
+                        </div>
                         {showSecondaryEmail && (
                           <p className="text-xs text-neutral-500 font-normal truncate">
                             {m.email}
                           </p>
                         )}
-                        {isSelf && (
-                          <span className="text-[10px] text-amber-500 font-semibold">
-                            (Tu cuenta actual)
-                          </span>
+                        {(m.phone || m.notes) && (
+                          <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                            {m.phone && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-600 text-[10px] font-normal">
+                                <Phone className="w-2.5 h-2.5" />
+                                {m.phone}
+                              </span>
+                            )}
+                            {m.notes && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 text-[10px] font-normal max-w-[220px] truncate">
+                                <FileText className="w-2.5 h-2.5 flex-shrink-0" />
+                                <span className="truncate">{m.notes}</span>
+                              </span>
+                            )}
+                          </div>
                         )}
+                        <p className="text-[11px] text-neutral-400 font-normal flex items-center gap-1">
+                          <Clock className="w-3 h-3 flex-shrink-0" />
+                          <span>
+                            {m.last_sign_in_at
+                              ? `Último acceso: ${formatDateTime(m.last_sign_in_at)}`
+                              : "Sin ingresos"}
+                          </span>
+                        </p>
                       </div>
                     </td>
 
@@ -336,10 +458,24 @@ export function TeamManager({
                       {formatDate(m.created_at)}
                     </td>
 
-                    {canManageAllRoles && (
-                      <td className="py-3.5 px-4 text-right">
-                        {canModifyMember ? (
+                    <td className="py-3.5 px-4 text-right">
+                      <div className="inline-flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openMemberDetailModal(m)}
+                          disabled={isPending}
+                          title={canEditDetails ? "Editar / Ver detalle" : "Ver detalle"}
+                          className="p-1.5 rounded-lg text-neutral-500 hover:text-[#FE9820] hover:bg-neutral-100 transition-colors"
+                        >
+                          {canEditDetails ? (
+                            <Pencil className="w-4 h-4" />
+                          ) : (
+                            <Eye className="w-4 h-4" />
+                          )}
+                        </button>
+                        {canModifyMember && (
                           <button
+                            type="button"
                             onClick={() => handleRemoveMember(m)}
                             disabled={isPending}
                             title="Desvincular miembro"
@@ -347,11 +483,9 @@ export function TeamManager({
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
-                        ) : (
-                          <span className="text-xs text-neutral-600">-</span>
                         )}
-                      </td>
-                    )}
+                      </div>
+                    </td>
                   </tr>
                 )
               })}
@@ -386,10 +520,20 @@ export function TeamManager({
                   const badge = getRoleBadge(inv.role)
                   const isCopied = copiedToken === inv.token
                   const canRevoke = canManageAllRoles || inv.role === "cashier"
+                  const isExpired = new Date(inv.expires_at).getTime() <= referenceNowMs
 
                   return (
                     <tr key={inv.id} className="hover:bg-neutral-100/40 transition-colors">
-                      <td className="py-3.5 px-4 font-medium text-[#1F1F1F]">{inv.email}</td>
+                      <td className="py-3.5 px-4 font-medium text-[#1F1F1F]">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span>{inv.email}</span>
+                          {isExpired && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-red-500/10 text-red-600 border border-red-500/20">
+                              Expirada
+                            </span>
+                          )}
+                        </div>
+                      </td>
 
                       <td className="py-3.5 px-4">
                         <span
@@ -555,6 +699,142 @@ export function TeamManager({
                 </div>
               </form>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Member Details / Edit */}
+      {selectedMember && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white border border-neutral-200 shadow-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-neutral-200">
+              <div className="flex items-center gap-2">
+                <UserCog className="w-5 h-5 text-[#FE9820]" />
+                <h3 className="font-bold text-[#1F1F1F] text-base">
+                  Detalle del Miembro
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedMember(null)}
+                className="text-neutral-400 hover:text-[#1F1F1F]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Read-only account info */}
+            <div className="rounded-xl bg-neutral-50 border border-neutral-200 p-3.5 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-neutral-500">Correo</span>
+                <span className="font-medium text-[#1F1F1F] truncate">
+                  {selectedMember.email || "No disponible"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-neutral-500">Nombre en perfil Auth</span>
+                <span className="font-medium text-[#1F1F1F] truncate">
+                  {selectedMember.full_name || "No definido"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-neutral-500">ID de usuario</span>
+                <span className="font-mono text-[11px] text-neutral-600 truncate">
+                  {selectedMember.user_id}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-neutral-500">Fecha de ingreso</span>
+                <span className="font-medium text-[#1F1F1F]">
+                  {formatDate(selectedMember.created_at)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-neutral-500">Último acceso</span>
+                <span className="font-medium text-[#1F1F1F]">
+                  {selectedMember.last_sign_in_at
+                    ? formatDateTime(selectedMember.last_sign_in_at)
+                    : "Nunca ingresó"}
+                </span>
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleSaveMemberDetails}
+              onKeyDown={handleFormEnterNavigation}
+              className="space-y-3.5"
+            >
+              <div>
+                <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                  Nombre / Alias en el comercio
+                </label>
+                <input
+                  type="text"
+                  maxLength={80}
+                  disabled={!canEditMemberDetails(selectedMember) || isPending}
+                  value={detailDisplayName}
+                  onChange={(e) => setDetailDisplayName(e.target.value)}
+                  placeholder="Ej: Lidia Coronel - Caja 1"
+                  className="w-full px-3 py-2 rounded-xl bg-neutral-50 border border-neutral-200 text-sm text-[#1F1F1F] placeholder-neutral-400 focus:outline-none focus:border-[#FE9820] disabled:opacity-60"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                  Teléfono
+                </label>
+                <input
+                  type="text"
+                  maxLength={32}
+                  disabled={!canEditMemberDetails(selectedMember) || isPending}
+                  value={detailPhone}
+                  onChange={(e) => setDetailPhone(e.target.value)}
+                  placeholder="Ej: 381 555-1234"
+                  className="w-full px-3 py-2 rounded-xl bg-neutral-50 border border-neutral-200 text-sm text-[#1F1F1F] placeholder-neutral-400 focus:outline-none focus:border-[#FE9820] disabled:opacity-60"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                  Nota / Referencia
+                </label>
+                <textarea
+                  rows={2}
+                  maxLength={200}
+                  disabled={!canEditMemberDetails(selectedMember) || isPending}
+                  value={detailNotes}
+                  onChange={(e) => setDetailNotes(e.target.value)}
+                  placeholder="Ej: Turno tarde, Caja 2"
+                  className="w-full px-3 py-2 rounded-xl bg-neutral-50 border border-neutral-200 text-sm text-[#1F1F1F] placeholder-neutral-400 focus:outline-none focus:border-[#FE9820] disabled:opacity-60 resize-none"
+                />
+              </div>
+
+              {!canEditMemberDetails(selectedMember) && (
+                <p className="text-[11px] text-neutral-500">
+                  Solo lectura: como encargado solo podés editar detalles de cajeros.
+                </p>
+              )}
+
+              <div className="pt-3 border-t border-neutral-200 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedMember(null)}
+                  className="px-4 py-2 rounded-xl border border-neutral-200 text-neutral-500 hover:text-[#1F1F1F] text-xs"
+                >
+                  {canEditMemberDetails(selectedMember) ? "Cancelar" : "Cerrar"}
+                </button>
+                {canEditMemberDetails(selectedMember) && (
+                  <button
+                    type="submit"
+                    disabled={isPending}
+                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-neutral-950 font-bold text-xs shadow-md shadow-amber-500/20 disabled:opacity-50 flex items-center gap-1.5"
+                  >
+                    {isPending && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                    <span>Guardar cambios</span>
+                  </button>
+                )}
+              </div>
+            </form>
           </div>
         </div>
       )}

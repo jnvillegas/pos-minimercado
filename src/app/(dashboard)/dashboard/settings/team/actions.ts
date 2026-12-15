@@ -26,6 +26,34 @@ async function getTeamActorPermissions(
   }
 }
 
+async function revokeOrDeleteInvitation(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  inviteId: string,
+  businessId: string
+): Promise<string | null> {
+  const { error: revokeError } = await supabase
+    .from("business_invitations")
+    .update({ status: "revoked" })
+    .eq("id", inviteId)
+    .eq("business_id", businessId)
+
+  if (!revokeError) {
+    return null
+  }
+
+  if (revokeError.code === "23505") {
+    const { error: deleteError } = await supabase
+      .from("business_invitations")
+      .delete()
+      .eq("id", inviteId)
+      .eq("business_id", businessId)
+
+    return deleteError ? deleteError.message : null
+  }
+
+  return revokeError.message
+}
+
 export async function createInvitationAction(
   businessId: string,
   email: string,
@@ -63,11 +91,49 @@ export async function createInvitationAction(
     }
   }
 
+  const normalizedEmail = parsed.data.email.trim().toLowerCase()
+
+  const { data: pendingInvites } = await supabase
+    .from("business_invitations")
+    .select("id, email, expires_at")
+    .eq("business_id", businessId)
+    .eq("status", "pending")
+
+  const existingPending = (pendingInvites || []).find(
+    (inv) => inv.email.trim().toLowerCase() === normalizedEmail
+  )
+
+  let replacedInviteId: string | undefined
+
+  if (existingPending) {
+    const isExpired = new Date(existingPending.expires_at) <= new Date()
+    if (!isExpired) {
+      return {
+        error:
+          "Ya existe una invitación vigente para ese correo. Copiá su enlace desde 'Invitaciones Pendientes' abajo o revocala primero.",
+      }
+    }
+
+    const cleanupError = await revokeOrDeleteInvitation(
+      supabase,
+      existingPending.id,
+      businessId
+    )
+
+    if (cleanupError) {
+      return {
+        error: cleanupError || "No se pudo reemplazar la invitación expirada",
+      }
+    }
+
+    replacedInviteId = existingPending.id
+  }
+
   const { data, error } = await supabase
     .from("business_invitations")
     .insert({
       business_id: businessId,
-      email: parsed.data.email,
+      email: normalizedEmail,
       role: parsed.data.role,
       invited_by: user.id,
     })
@@ -76,13 +142,16 @@ export async function createInvitationAction(
 
   if (error) {
     if (error.code === "23505") {
-      return { error: "Ya existe una invitación pendiente para ese correo" }
+      return {
+        error:
+          "Ya existe una invitación vigente para ese correo. Copiá su enlace desde 'Invitaciones Pendientes' abajo o revocala primero.",
+      }
     }
     return { error: error.message || "Error al generar invitación" }
   }
 
   revalidatePath("/dashboard/settings/team")
-  return { success: true, data }
+  return { success: true, data, replacedInviteId }
 }
 
 export async function revokeInvitationAction(inviteId: string, businessId: string) {
@@ -122,14 +191,10 @@ export async function revokeInvitationAction(inviteId: string, businessId: strin
     }
   }
 
-  const { error } = await supabase
-    .from("business_invitations")
-    .update({ status: "revoked" })
-    .eq("id", inviteId)
-    .eq("business_id", businessId)
+  const revokeError = await revokeOrDeleteInvitation(supabase, inviteId, businessId)
 
-  if (error) {
-    return { error: error.message || "Error al revocar la invitación" }
+  if (revokeError) {
+    return { error: revokeError || "Error al revocar la invitación" }
   }
 
   revalidatePath("/dashboard/settings/team")
@@ -260,4 +325,116 @@ export async function removeTeamMemberAction(memberId: string, businessId: strin
 
   revalidatePath("/dashboard/settings/team")
   return { success: true }
+}
+
+function normalizeOptionalField(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : null
+}
+
+export async function updateTeamMemberDetailsAction(
+  businessId: string,
+  memberId: string,
+  details: {
+    display_name?: string | null
+    phone?: string | null
+    notes?: string | null
+  }
+) {
+  const displayName = normalizeOptionalField(details.display_name)
+  const phone = normalizeOptionalField(details.phone)
+  const notes = normalizeOptionalField(details.notes)
+
+  if (displayName && displayName.length > 80) {
+    return { error: "El nombre o alias no puede superar los 80 caracteres" }
+  }
+  if (phone && phone.length > 32) {
+    return { error: "El teléfono no puede superar los 32 caracteres" }
+  }
+  if (notes && notes.length > 200) {
+    return { error: "La nota no puede superar los 200 caracteres" }
+  }
+
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) {
+    return { error: "No autenticado" }
+  }
+
+  const { isPlatformAdmin, memberRole } = await getTeamActorPermissions(
+    supabase,
+    user,
+    businessId
+  )
+
+  if (!isPlatformAdmin && memberRole !== "owner" && memberRole !== "manager") {
+    return { error: "No tenés permisos para editar detalles del equipo" }
+  }
+
+  const { data: target } = await supabase
+    .from("business_members")
+    .select("id, role, user_id")
+    .eq("id", memberId)
+    .eq("business_id", businessId)
+    .maybeSingle()
+
+  if (!target) {
+    return { error: "Miembro no encontrado" }
+  }
+
+  if (!isPlatformAdmin && memberRole === "manager" && target.role !== "cashier") {
+    return {
+      error: "Como encargado solo podés editar detalles de usuarios con rol de Cajero.",
+    }
+  }
+
+  const { error: rpcError } = await supabase.rpc("update_business_member_details", {
+    p_business_id: businessId,
+    p_member_id: memberId,
+    p_display_name: displayName,
+    p_phone: phone,
+    p_notes: notes,
+  })
+
+  if (rpcError) {
+    const isMissingRpc =
+      rpcError.code === "PGRST202" || rpcError.code === "42883"
+
+    if (isMissingRpc) {
+      const { error: updateError } = await supabase
+        .from("business_members")
+        .update({
+          display_name: displayName,
+          phone,
+          notes,
+        })
+        .eq("id", memberId)
+        .eq("business_id", businessId)
+
+      if (updateError) {
+        return {
+          error:
+            updateError.message || "Error al actualizar los detalles del miembro",
+        }
+      }
+    } else {
+      return {
+        error: rpcError.message || "Error al actualizar los detalles del miembro",
+      }
+    }
+  }
+
+  revalidatePath("/dashboard/settings/team")
+  return {
+    success: true,
+    data: {
+      display_name: displayName,
+      phone,
+      notes,
+    },
+  }
 }

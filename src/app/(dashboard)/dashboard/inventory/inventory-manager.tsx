@@ -690,12 +690,15 @@ export function InventoryManager({
       {/* Modal: Create & Edit Product */}
       {isProductModalOpen && (
         <ProductFormModal
+          key={editingProduct?.id || "new"}
           product={editingProduct}
+          existingProducts={products}
           categories={categories}
           suppliers={suppliers}
           businessId={businessId}
           placeholders={theme.placeholders}
           onClose={() => setIsProductModalOpen(false)}
+          onSwitchToEdit={(existing) => setEditingProduct(existing)}
           onSaved={(savedProduct, isNew) => {
             if (isNew) {
               setProducts((prev) => [savedProduct, ...prev])
@@ -759,20 +762,24 @@ export function InventoryManager({
 // -------------------------------------------------------------
 function ProductFormModal({
   product,
+  existingProducts,
   categories,
   suppliers,
   businessId,
   placeholders,
   onClose,
+  onSwitchToEdit,
   onSaved,
   onOpenNewCategory,
 }: {
   product: ProductRecord | null
+  existingProducts: ProductRecord[]
   categories: CategoryRecord[]
   suppliers: SupplierRecordOption[]
   businessId: string
   placeholders: BusinessTheme["placeholders"]
   onClose: () => void
+  onSwitchToEdit: (existing: ProductRecord) => void
   onSaved: (product: ProductRecord, isNew: boolean) => void
   onOpenNewCategory: () => void
 }) {
@@ -794,6 +801,38 @@ function ProductFormModal({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Live duplicate check against active catalog
+  const duplicateMatch = useMemo<{
+    product: ProductRecord
+    reason: "barcode" | "name"
+  } | null>(() => {
+    const normBarcode = barcode.trim().toLowerCase()
+    const normName = name.trim().replace(/\s+/g, " ").toLowerCase()
+
+    for (const item of existingProducts) {
+      if (product && item.id === product.id) continue
+
+      if (normBarcode && item.barcode) {
+        const itemCode = item.barcode.trim().toLowerCase()
+        const exactMatch = itemCode === normBarcode
+        const numericMatch =
+          /^\d+$/.test(normBarcode) &&
+          /^\d+$/.test(itemCode) &&
+          normBarcode.replace(/^0+/, "") !== "" &&
+          normBarcode.replace(/^0+/, "") === itemCode.replace(/^0+/, "")
+        if (exactMatch || numericMatch) {
+          return { product: item, reason: "barcode" }
+        }
+      }
+
+      if (normName && item.name.trim().replace(/\s+/g, " ").toLowerCase() === normName) {
+        return { product: item, reason: "name" }
+      }
+    }
+
+    return null
+  }, [barcode, name, existingProducts, product])
+
   // Real-time Margin & Markup calculations
   const numCost = parseFloat(costPrice) || 0
   const numSale = parseFloat(salePrice) || 0
@@ -805,6 +844,14 @@ function ProductFormModal({
     e.preventDefault()
     if (!name.trim()) {
       setError("El nombre del producto es obligatorio")
+      return
+    }
+    if (duplicateMatch) {
+      setError(
+        duplicateMatch.reason === "barcode"
+          ? `Ya existe "${duplicateMatch.product.name}" con este código de barras.`
+          : `Ya existe un producto llamado "${duplicateMatch.product.name}".`
+      )
       return
     }
     if (numSale <= 0) {
@@ -914,8 +961,36 @@ function ProductFormModal({
         {/* Form Body */}
         <form onSubmit={handleSubmit} onKeyDown={handleFormEnterNavigation} className="p-6 overflow-y-auto space-y-4 flex-1">
           {error && (
-            <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-red-400 text-xs">
+            <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-red-700 text-xs font-medium">
               {error}
+            </div>
+          )}
+
+          {duplicateMatch && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="space-y-0.5">
+                <p className="font-bold">
+                  {duplicateMatch.reason === "barcode"
+                    ? "Este código de barras ya está cargado"
+                    : "Ya existe un producto con este nombre"}
+                </p>
+                <p className="text-[11px] text-amber-800">
+                  Producto: <strong>{duplicateMatch.product.name}</strong> • Stock actual:{" "}
+                  <strong>
+                    {duplicateMatch.product.stock}
+                    {duplicateMatch.product.sale_unit === "kg" ? " kg" : " u."}
+                  </strong>
+                </p>
+              </div>
+              {!isEditing && (
+                <button
+                  type="button"
+                  onClick={() => onSwitchToEdit(duplicateMatch.product)}
+                  className="px-3 py-1.5 rounded-lg bg-[#1663A8] hover:bg-[#12518A] text-white font-semibold text-[11px] shrink-0 transition-colors cursor-pointer"
+                >
+                  Editar existente
+                </button>
+              )}
             </div>
           )}
 
@@ -1163,7 +1238,7 @@ function ProductFormModal({
             </button>
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || Boolean(duplicateMatch)}
               className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-neutral-950 font-bold text-sm shadow-md shadow-[#1663A8]/20 disabled:opacity-50 flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
             >
               {loading ? (

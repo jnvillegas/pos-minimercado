@@ -8,17 +8,20 @@ import {
   CategoryRecord,
   SupplierRecordOption,
 } from "./inventory-manager"
+import type { InventoryMovementRecord } from "./actions"
 
 export const instant = false
 
 export default async function InventoryPage() {
   await connection()
-  const { business } = await getActiveBusinessContext()
+  const { business, role, isPlatformAdmin } = await getActiveBusinessContext()
+  const canViewHistory =
+    isPlatformAdmin || role === "owner" || role === "manager"
 
   const supabase = await createClient()
 
-  // Fetch categories, active suppliers, and active products in parallel
-  const [{ data: rawCategories }, rawSuppliers, rawProducts] =
+  // Fetch categories, active suppliers, active products, and (for authorized roles) stock audit history in parallel
+  const [{ data: rawCategories }, rawSuppliers, rawProducts, movements] =
     await Promise.all([
       supabase
         .from("categories")
@@ -72,6 +75,44 @@ export default async function InventoryPage() {
 
         return null
       })(),
+      canViewHistory
+        ? (async (): Promise<InventoryMovementRecord[]> => {
+            try {
+              const res = await supabase
+                .from("inventory_movements")
+                .select(
+                  "id, product_id, product_name, user_id, actor_label, movement_type, quantity_delta, stock_before, stock_after, reason, created_at"
+                )
+                .eq("business_id", business.id)
+                .order("created_at", { ascending: false })
+                .limit(150)
+
+              if (res.error || !res.data) return []
+
+              return (res.data as Record<string, unknown>[]).map((m) => ({
+                id: String(m.id),
+                product_id: m.product_id ? String(m.product_id) : null,
+                product_name: String(m.product_name || ""),
+                user_id: String(m.user_id || ""),
+                actor_label: String(m.actor_label || "Usuario"),
+                movement_type: (
+                  ["created", "edited", "adjustment", "deleted"].includes(
+                    String(m.movement_type)
+                  )
+                    ? String(m.movement_type)
+                    : "adjustment"
+                ) as InventoryMovementRecord["movement_type"],
+                quantity_delta: Number(m.quantity_delta || 0),
+                stock_before: Number(m.stock_before || 0),
+                stock_after: Number(m.stock_after || 0),
+                reason: String(m.reason || ""),
+                created_at: String(m.created_at || ""),
+              }))
+            } catch {
+              return []
+            }
+          })()
+        : Promise.resolve([] as InventoryMovementRecord[]),
     ])
 
   const products: ProductRecord[] = (rawProducts || []).map((p) => ({
@@ -117,6 +158,8 @@ export default async function InventoryPage() {
         initialProducts={products}
         initialCategories={categories}
         initialSuppliers={suppliers}
+        initialMovements={movements}
+        canViewHistory={canViewHistory}
         businessId={business.id}
         currency={business.currency || "ARS"}
         industry={business.industry}

@@ -1,6 +1,7 @@
 "use client"
 
-import React, { useState, useMemo, useTransition } from "react"
+import React, { useState, useMemo, useTransition, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import {
   Package,
   Plus,
@@ -22,6 +23,7 @@ import {
   Sparkles,
   Truck,
   Scale,
+  History,
 } from "lucide-react"
 import Link from "next/link"
 import {
@@ -31,6 +33,7 @@ import {
   createCategoryAction,
   adjustStockAction,
   importProductsAction,
+  InventoryMovementRecord,
 } from "./actions"
 import { ProductInput, SpreadsheetProductRow } from "@/lib/validations/product"
 import { getBusinessTheme, BusinessTheme } from "@/lib/theme/business-theme"
@@ -61,10 +64,65 @@ export interface SupplierRecordOption {
   name: string
 }
 
+const MOVEMENT_BADGE_MAP: Record<
+  InventoryMovementRecord["movement_type"],
+  { label: string; className: string }
+> = {
+  created: {
+    label: "Alta",
+    className: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  },
+  edited: {
+    label: "Edición",
+    className: "bg-blue-50 text-blue-700 border-blue-200",
+  },
+  adjustment: {
+    label: "Ajuste",
+    className: "bg-amber-50 text-amber-700 border-amber-200",
+  },
+  deleted: {
+    label: "Baja",
+    className: "bg-red-50 text-red-700 border-red-200",
+  },
+}
+
+const MOVEMENT_REASON_LABELS: Record<string, string> = {
+  intake: "Ingreso de mercadería",
+  shrinkage: "Merma / Producto roto / Vencido",
+  audit_correction: "Corrección por inventario físico",
+  manual_adjustment: "Ajuste manual",
+}
+
+function translateMovementReason(reason: string): string {
+  const trimmed = reason.trim()
+  if (!trimmed) return "—"
+  return MOVEMENT_REASON_LABELS[trimmed] || trimmed
+}
+
+function formatMovementDateTime(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return "—"
+  return new Intl.DateTimeFormat("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date)
+}
+
+function formatStockQuantity(value: number): string {
+  return new Intl.NumberFormat("es-AR", {
+    maximumFractionDigits: 3,
+  }).format(value)
+}
+
 interface InventoryManagerProps {
   initialProducts: ProductRecord[]
   initialCategories: CategoryRecord[]
   initialSuppliers?: SupplierRecordOption[]
+  initialMovements?: InventoryMovementRecord[]
+  canViewHistory?: boolean
   businessId: string
   currency: string
   industry?: string | null
@@ -74,18 +132,35 @@ export function InventoryManager({
   initialProducts,
   initialCategories,
   initialSuppliers = [],
+  initialMovements = [],
+  canViewHistory = false,
   businessId,
   currency,
   industry,
 }: InventoryManagerProps) {
+  const router = useRouter()
   const theme = getBusinessTheme(industry)
+  const [activeTab, setActiveTab] = useState<"catalog" | "history">("catalog")
   const [products, setProducts] = useState<ProductRecord[]>(initialProducts)
   const [categories, setCategories] = useState<CategoryRecord[]>(initialCategories)
   const [suppliers] = useState<SupplierRecordOption[]>(initialSuppliers || [])
+  const [movements, setMovements] = useState<InventoryMovementRecord[]>(initialMovements)
+  const [historyFilter, setHistoryFilter] = useState<
+    "all" | InventoryMovementRecord["movement_type"]
+  >("all")
+  const [historySearch, setHistorySearch] = useState("")
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedCategory, setSelectedCategory] = useState<string>("all")
   const [selectedSupplier, setSelectedSupplier] = useState<string>("all")
   const [showLowStockOnly, setShowLowStockOnly] = useState(false)
+
+  useEffect(() => {
+    setMovements(initialMovements)
+  }, [initialMovements])
+
+  useEffect(() => {
+    setProducts(initialProducts)
+  }, [initialProducts])
 
   // Sync supplier from URL param ?supplier=xxx
   React.useEffect(() => {
@@ -175,7 +250,27 @@ export function InventoryManager({
       }
       return true
     })
-  }, [products, selectedCategory, showLowStockOnly, searchQuery])
+  }, [products, selectedCategory, selectedSupplier, showLowStockOnly, searchQuery])
+
+  // Filtered Stock Movements
+  const filteredMovements = useMemo(() => {
+    const q = historySearch.trim().toLowerCase()
+    return movements.filter((m) => {
+      if (historyFilter !== "all" && m.movement_type !== historyFilter) {
+        return false
+      }
+      if (q !== "") {
+        const translatedReason = translateMovementReason(m.reason).toLowerCase()
+        return (
+          m.product_name.toLowerCase().includes(q) ||
+          m.actor_label.toLowerCase().includes(q) ||
+          m.reason.toLowerCase().includes(q) ||
+          translatedReason.includes(q)
+        )
+      }
+      return true
+    })
+  }, [movements, historyFilter, historySearch])
 
   // Handlers for Products
   const handleOpenCreateModal = () => {
@@ -198,6 +293,7 @@ export function InventoryManager({
       } else {
         setProducts((prev) => prev.filter((p) => p.id !== product.id))
         showNotification(`Producto "${product.name}" eliminado correctamente`)
+        if (canViewHistory) router.refresh()
       }
     })
   }
@@ -221,6 +317,7 @@ export function InventoryManager({
         )
         setQuickAdjustProduct(null)
         showNotification(`Stock de "${product.name}" actualizado a ${updated.stock}`)
+        if (canViewHistory) router.refresh()
       }
     })
   }
@@ -294,8 +391,51 @@ export function InventoryManager({
         </div>
       )}
 
-      {/* KPI Cards Header */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* Tab Switcher (only for Owner / Manager / Platform Admin) */}
+      {canViewHistory && (
+        <div className="inline-flex p-1 rounded-xl bg-white border border-neutral-200 shadow-sm">
+          <button
+            type="button"
+            onClick={() => setActiveTab("catalog")}
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+              activeTab === "catalog"
+                ? "bg-[#1663A8] text-white shadow-sm"
+                : "text-neutral-500 hover:text-[#1E293B]"
+            }`}
+          >
+            <Package className="w-3.5 h-3.5" />
+            <span>Catálogo</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("history")}
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+              activeTab === "history"
+                ? "bg-[#1663A8] text-white shadow-sm"
+                : "text-neutral-500 hover:text-[#1E293B]"
+            }`}
+          >
+            <History className="w-3.5 h-3.5" />
+            <span>Historial de Stock</span>
+            {movements.length > 0 && (
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                  activeTab === "history"
+                    ? "bg-white/20 text-white"
+                    : "bg-neutral-100 text-neutral-600"
+                }`}
+              >
+                {movements.length}
+              </span>
+            )}
+          </button>
+        </div>
+      )}
+
+      {(!canViewHistory || activeTab === "catalog") && (
+        <>
+          {/* KPI Cards Header */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Card 1: Total Products */}
         <div className="p-5 rounded-2xl bg-white border border-neutral-200 shadow-sm flex items-center justify-between">
           <div>
@@ -686,6 +826,148 @@ export function InventoryManager({
           </table>
         </div>
       </div>
+        </>
+      )}
+
+      {/* Stock History Audit Tab */}
+      {canViewHistory && activeTab === "history" && (
+        <div className="space-y-4">
+          {/* History Filters & Search */}
+          <div className="p-4 rounded-2xl bg-white border border-neutral-200 shadow-sm space-y-3">
+            <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: "all", label: "Todos" },
+                    { id: "created", label: "Altas" },
+                    { id: "edited", label: "Ediciones" },
+                    { id: "adjustment", label: "Ajustes" },
+                    { id: "deleted", label: "Bajas" },
+                  ] as const
+                ).map((pill) => (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setHistoryFilter(pill.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
+                      historyFilter === pill.id
+                        ? "bg-[#1663A8] text-white border-[#1663A8] shadow-sm"
+                        : "bg-neutral-50 text-neutral-600 border-neutral-200 hover:text-[#1E293B] hover:border-neutral-300"
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="relative w-full lg:w-80">
+                <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={historySearch}
+                  onChange={(e) => setHistorySearch(e.target.value)}
+                  placeholder="Buscar producto, usuario o motivo..."
+                  className="w-full pl-10 pr-14 py-2 rounded-xl bg-neutral-50 border border-neutral-200 text-sm text-[#1E293B] placeholder-neutral-500 focus:outline-none focus:border-[#1663A8] transition-colors"
+                />
+                {historySearch && (
+                  <button
+                    type="button"
+                    onClick={() => setHistorySearch("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-[#1E293B] text-xs"
+                  >
+                    Limpiar
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Audit Trail Table */}
+          <div className="rounded-2xl bg-white border border-neutral-200 overflow-hidden shadow-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-neutral-200 bg-neutral-50/60 text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">
+                    <th className="py-3.5 px-4">Fecha / Hora</th>
+                    <th className="py-3.5 px-4">Usuario</th>
+                    <th className="py-3.5 px-4">Acción</th>
+                    <th className="py-3.5 px-4">Producto</th>
+                    <th className="py-3.5 px-4 text-right">Cambio</th>
+                    <th className="py-3.5 px-4 text-center">Stock</th>
+                    <th className="py-3.5 px-4">Motivo</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-100 text-sm">
+                  {filteredMovements.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-12 text-center text-neutral-500">
+                        <History className="w-10 h-10 mx-auto mb-2 opacity-30" />
+                        <p className="font-medium text-neutral-500">
+                          No hay movimientos de stock registrados
+                        </p>
+                        <p className="text-xs text-neutral-400 mt-1">
+                          {historySearch || historyFilter !== "all"
+                            ? "Probá ajustando los filtros de búsqueda"
+                            : "Las altas, ediciones, ajustes manuales y bajas aparecerán acá"}
+                        </p>
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredMovements.map((m) => {
+                      const badge = MOVEMENT_BADGE_MAP[m.movement_type] || MOVEMENT_BADGE_MAP.adjustment
+                      const delta = Number(m.quantity_delta || 0)
+                      const deltaLabel =
+                        delta > 0
+                          ? `+${formatStockQuantity(delta)}`
+                          : delta < 0
+                          ? formatStockQuantity(delta)
+                          : "—"
+
+                      return (
+                        <tr key={m.id} className="hover:bg-neutral-50/70 transition-colors">
+                          <td className="py-3 px-4 text-xs text-neutral-600 whitespace-nowrap font-mono">
+                            {formatMovementDateTime(m.created_at)}
+                          </td>
+                          <td className="py-3 px-4 text-xs font-medium text-[#1E293B] whitespace-nowrap">
+                            {m.actor_label || "Usuario"}
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badge.className}`}
+                            >
+                              {badge.label}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 font-semibold text-[#1E293B]">
+                            {m.product_name}
+                          </td>
+                          <td
+                            className={`py-3 px-4 text-right font-mono font-bold whitespace-nowrap ${
+                              delta > 0
+                                ? "text-emerald-600"
+                                : delta < 0
+                                ? "text-red-600"
+                                : "text-neutral-400"
+                            }`}
+                          >
+                            {deltaLabel}
+                          </td>
+                          <td className="py-3 px-4 text-center font-mono text-xs text-neutral-600 whitespace-nowrap">
+                            {formatStockQuantity(m.stock_before)} → {formatStockQuantity(m.stock_after)}
+                          </td>
+                          <td className="py-3 px-4 text-xs text-neutral-600">
+                            {translateMovementReason(m.reason)}
+                          </td>
+                        </tr>
+                      )
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal: Create & Edit Product */}
       {isProductModalOpen && (
@@ -710,6 +992,7 @@ export function InventoryManager({
               showNotification(`Producto "${savedProduct.name}" actualizado`)
             }
             setIsProductModalOpen(false)
+            if (canViewHistory) router.refresh()
           }}
           onOpenNewCategory={() => setIsCategoryModalOpen(true)}
         />

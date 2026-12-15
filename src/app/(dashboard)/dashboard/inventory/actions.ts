@@ -13,6 +13,59 @@ import {
 
 const OPTIONAL_PRODUCT_COLUMNS = ["supplier_id", "sale_unit"] as const
 
+export interface InventoryMovementRecord {
+  id: string
+  product_id: string | null
+  product_name: string
+  user_id: string
+  actor_label: string
+  movement_type: "created" | "edited" | "adjustment" | "deleted"
+  quantity_delta: number
+  stock_before: number
+  stock_after: number
+  reason: string
+  created_at: string
+}
+
+interface InventoryMovementInsert {
+  business_id: string
+  product_id: string | null
+  product_name: string
+  user_id: string
+  actor_label: string
+  movement_type: "created" | "edited" | "adjustment" | "deleted"
+  quantity_delta: number
+  stock_before: number
+  stock_after: number
+  reason: string
+}
+
+function resolveActorLabel(user: {
+  email?: string | null
+  user_metadata?: Record<string, unknown> | null
+}): string {
+  const fullName =
+    typeof user.user_metadata?.full_name === "string"
+      ? user.user_metadata.full_name.trim()
+      : ""
+  return fullName || user.email || "Usuario"
+}
+
+async function logInventoryMovement(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  entry: InventoryMovementInsert
+) {
+  try {
+    const { error } = await supabase.from("inventory_movements").insert(entry)
+    if (error) {
+      // Ignore errors (e.g. table not yet migrated) so inventory actions remain non-blocking
+      return
+    }
+  } catch {
+    // Non-blocking audit log
+  }
+}
+
 function normalizeProductName(value: string): string {
   return value.trim().replace(/\s+/g, " ")
 }
@@ -143,6 +196,9 @@ export async function createProductAction(input: ProductInput, businessId: strin
   }
 
   // If barcode provided, check if a soft-deleted product exists with this barcode
+  let saved: Record<string, unknown> | null = null
+  let reactivated = false
+
   if (barcode) {
     const { data: existingInactive } = await supabase
       .from("products")
@@ -176,32 +232,49 @@ export async function createProductAction(input: ProductInput, businessId: strin
         return { error: error.message || "Error al reactivar el producto" }
       }
 
-      revalidatePath("/dashboard/inventory")
-      revalidatePath("/dashboard/pos")
-      return { success: true, data }
+      saved = data as Record<string, unknown>
+      reactivated = true
     }
   }
 
-  const { data, error } = await executeWithOptionalColumnFallback(
-    productData,
-    async (payload) =>
-      supabase
-        .from("products")
-        .insert(payload)
-        .select()
-        .single()
-  )
+  if (!saved) {
+    const { data, error } = await executeWithOptionalColumnFallback(
+      productData,
+      async (payload) =>
+        supabase
+          .from("products")
+          .insert(payload)
+          .select()
+          .single()
+    )
 
-  if (error) {
-    if (error.code === "23505") {
-      return { error: "Ya existe un producto activo con ese nombre o código de barras en este comercio" }
+    if (error) {
+      if (error.code === "23505") {
+        return { error: "Ya existe un producto activo con ese nombre o código de barras en este comercio" }
+      }
+      return { error: error.message || "Error al crear el producto" }
     }
-    return { error: error.message || "Error al crear el producto" }
+
+    saved = data as Record<string, unknown>
   }
+
+  const savedStock = Number(saved?.stock || 0)
+  await logInventoryMovement(supabase, {
+    business_id: businessId,
+    product_id: saved?.id ? String(saved.id) : null,
+    product_name: String(saved?.name || normalizedName),
+    user_id: user.id,
+    actor_label: resolveActorLabel(user),
+    movement_type: "created",
+    quantity_delta: savedStock,
+    stock_before: 0,
+    stock_after: savedStock,
+    reason: reactivated ? "Producto reactivado" : "Alta de producto",
+  })
 
   revalidatePath("/dashboard/inventory")
   revalidatePath("/dashboard/pos")
-  return { success: true, data }
+  return { success: true, data: saved }
 }
 
 export async function updateProductAction(
@@ -232,6 +305,34 @@ export async function updateProductAction(
   )
   if (duplicateError) {
     return { error: duplicateError }
+  }
+
+  // Capture current product state before updating for audit comparison
+  let prevSnapshot: {
+    name?: string | null
+    stock?: number | null
+    cost_price?: number | null
+    sale_price?: number | null
+    sale_unit?: string | null
+  } | null = null
+
+  const prevRes = await supabase
+    .from("products")
+    .select("name, stock, cost_price, sale_price, sale_unit")
+    .eq("id", productId)
+    .eq("business_id", businessId)
+    .maybeSingle()
+
+  if (!prevRes.error && prevRes.data) {
+    prevSnapshot = prevRes.data
+  } else if (prevRes.error?.message?.includes("sale_unit")) {
+    const fallbackRes = await supabase
+      .from("products")
+      .select("name, stock, cost_price, sale_price")
+      .eq("id", productId)
+      .eq("business_id", businessId)
+      .maybeSingle()
+    prevSnapshot = fallbackRes.data
   }
 
   const updateData: Record<string, unknown> = {
@@ -268,6 +369,44 @@ export async function updateProductAction(
     return { error: error.message || "Error al actualizar el producto" }
   }
 
+  if (prevSnapshot) {
+    const savedRow = data as Record<string, unknown>
+    const stockBefore = Number(prevSnapshot.stock || 0)
+    const stockAfter = Number(savedRow?.stock ?? parsed.data.stock ?? 0)
+    const stockChanged = stockBefore !== stockAfter
+    const priceChanged =
+      Number(prevSnapshot.sale_price || 0) !== Number(savedRow?.sale_price ?? parsed.data.sale_price) ||
+      Number(prevSnapshot.cost_price || 0) !== Number(savedRow?.cost_price ?? parsed.data.cost_price)
+    const nameChanged = (prevSnapshot.name || "") !== String(savedRow?.name || normalizedName)
+    const unitChanged =
+      (prevSnapshot.sale_unit || "unit") !==
+      String(savedRow?.sale_unit || parsed.data.sale_unit || "unit")
+
+    if (stockChanged || priceChanged || nameChanged || unitChanged) {
+      let reason = "Datos del producto modificados"
+      if (stockChanged && priceChanged) {
+        reason = "Stock y precios modificados"
+      } else if (stockChanged) {
+        reason = "Stock modificado en edición"
+      } else if (priceChanged) {
+        reason = "Precio actualizado"
+      }
+
+      await logInventoryMovement(supabase, {
+        business_id: businessId,
+        product_id: productId,
+        product_name: String(savedRow?.name || normalizedName),
+        user_id: user.id,
+        actor_label: resolveActorLabel(user),
+        movement_type: "edited",
+        quantity_delta: stockAfter - stockBefore,
+        stock_before: stockBefore,
+        stock_after: stockAfter,
+        reason,
+      })
+    }
+  }
+
   revalidatePath("/dashboard/inventory")
   revalidatePath("/dashboard/pos")
   return { success: true, data }
@@ -280,13 +419,23 @@ export async function deleteProductAction(productId: string, businessId: string)
     return { error: "No autenticado" }
   }
 
+  // Fetch snapshot before deleting/archiving
+  const { data: prev } = await supabase
+    .from("products")
+    .select("name, stock")
+    .eq("id", productId)
+    .eq("business_id", businessId)
+    .maybeSingle()
+
   // Check if product has any sales history
   const { count } = await supabase
     .from("sale_items")
     .select("id", { count: "exact", head: true })
     .eq("product_id", productId)
 
-  if (!count || count === 0) {
+  const hasSalesHistory = Boolean(count && count > 0)
+
+  if (!hasSalesHistory) {
     // Zero sales: Hard delete cleanly to free the barcode and clear test items
     const { error } = await supabase
       .from("products")
@@ -308,6 +457,24 @@ export async function deleteProductAction(productId: string, businessId: string)
     if (error) {
       return { error: error.message || "Error al archivar el producto" }
     }
+  }
+
+  if (prev) {
+    const stockBefore = Number(prev.stock || 0)
+    await logInventoryMovement(supabase, {
+      business_id: businessId,
+      product_id: hasSalesHistory ? productId : null,
+      product_name: String(prev.name || "Producto"),
+      user_id: user.id,
+      actor_label: resolveActorLabel(user),
+      movement_type: "deleted",
+      quantity_delta: hasSalesHistory ? 0 : -stockBefore,
+      stock_before: stockBefore,
+      stock_after: hasSalesHistory ? stockBefore : 0,
+      reason: hasSalesHistory
+        ? "Producto archivado (con historial de ventas)"
+        : "Producto eliminado",
+    })
   }
 
   revalidatePath("/dashboard/inventory")

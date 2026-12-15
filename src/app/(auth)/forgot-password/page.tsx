@@ -1,13 +1,26 @@
 "use client"
 
-import React, { useActionState } from "react"
+import React, { Suspense, useActionState } from "react"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import { forgotPasswordAction } from "@/app/(auth)/actions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { CheckCircle2, Loader2 } from "lucide-react"
 import { handleFormEnterNavigation } from "@/lib/utils/form-keyboard"
+
+function RecoveryLinkStatusBanner() {
+  const searchParams = useSearchParams()
+  const errorParam = searchParams.get("error")
+  if (!errorParam) return null
+
+  return (
+    <div className="p-3 text-xs font-medium rounded-xl bg-red-50 border border-red-200 text-red-700">
+      El enlace de recuperación expiró o ya fue utilizado. Solicitá uno nuevo acá.
+    </div>
+  )
+}
 
 export default function ForgotPasswordPage() {
   const [state, formAction, isPending] = useActionState(
@@ -32,6 +45,12 @@ export default function ForgotPasswordPage() {
       </div>
 
       <form action={formAction} onKeyDown={handleFormEnterNavigation} className="space-y-4">
+        {!state?.error && !state?.success && (
+          <Suspense fallback={null}>
+            <RecoveryLinkStatusBanner />
+          </Suspense>
+        )}
+
         {state?.error && (
           <div className="p-3 text-xs font-medium rounded-xl bg-red-50 border border-red-200 text-red-700">
             {state.error}

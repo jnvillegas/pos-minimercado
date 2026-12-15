@@ -2,18 +2,22 @@ import { NextResponse } from "next/server"
 import type { EmailOtpType } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/server"
 
-function getSafeNextPath(rawNext: string | null, origin: string): string {
+function getSafeNextPath(
+  rawNext: string | null,
+  origin: string,
+  fallbackPath: string
+): string {
   if (!rawNext || !rawNext.startsWith("/") || rawNext.startsWith("//") || rawNext.includes("\\")) {
-    return "/dashboard"
+    return fallbackPath
   }
   try {
     const parsed = new URL(rawNext, origin)
     if (parsed.origin !== origin) {
-      return "/dashboard"
+      return fallbackPath
     }
     return `${parsed.pathname}${parsed.search}${parsed.hash}`
   } catch {
-    return "/dashboard"
+    return fallbackPath
   }
 }
 
@@ -24,10 +28,18 @@ export async function GET(request: Request) {
   const configuredOrigin = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "")
   const origin = configuredOrigin || requestUrl.origin
 
+  if (searchParams.get("error") || searchParams.get("error_code")) {
+    return NextResponse.redirect(`${origin}/forgot-password?error=expired`)
+  }
+
   const code = searchParams.get("code")
   const tokenHash = searchParams.get("token_hash")
   const type = searchParams.get("type")
-  const safeNext = getSafeNextPath(searchParams.get("next"), origin)
+
+  // Default to /reset-password when callback is hit without explicit ?next (e.g. clean redirectTo)
+  const fallbackPath =
+    type === "signup" || type === "email" ? "/dashboard" : "/reset-password"
+  const safeNext = getSafeNextPath(searchParams.get("next"), origin, fallbackPath)
 
   const supabase = await createClient()
 
@@ -46,5 +58,5 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.redirect(`${origin}/forgot-password`)
+  return NextResponse.redirect(`${origin}/forgot-password?error=expired`)
 }

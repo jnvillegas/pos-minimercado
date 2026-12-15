@@ -3,7 +3,9 @@
 import React, { useActionState, useState } from "react"
 import Link from "next/link"
 import { signInAction } from "@/app/(auth)/actions"
+import { AuthSwitchLink } from "@/components/auth/auth-switch-link"
 import { NextRedirectField } from "@/components/auth/next-redirect-field"
+import { PrefilledEmailInput } from "@/components/auth/prefilled-email-input"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -42,10 +44,9 @@ export default function LoginPage() {
           <Label htmlFor="email" className="text-xs font-semibold text-neutral-700">
             Correo electrónico
           </Label>
-          <Input
+          <PrefilledEmailInput
             id="email"
             name="email"
-            type="email"
             placeholder="Ingresá tu correo"
             required
             autoComplete="email"
@@ -108,12 +109,12 @@ export default function LoginPage() {
 
       <p className="text-xs text-center text-[#64748B]">
         ¿No tenés una cuenta?{" "}
-        <Link
+        <AuthSwitchLink
           href="/register"
           className="text-[#1663A8] hover:text-[#0C3359] font-semibold transition-colors"
         >
           Registrate acá
-        </Link>
+        </AuthSwitchLink>
       </p>
     </div>
   )

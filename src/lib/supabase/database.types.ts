@@ -296,6 +296,9 @@ isOneToOne: false
 "get_business_role":
 { Args: { "p_business_id": string }; Returns: string
                            },
+"get_invitation_by_token":
+{ Args: { "p_token": string }; Returns: Json
+                           },
 "get_shift_cash_balance":
 { Args: { "p_shift_id": string }; Returns: Json
                            },

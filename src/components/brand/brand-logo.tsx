@@ -37,8 +37,8 @@ export function BrandIcon({
   const isOnDark = variant === "on-dark"
 
   const containerClasses = isOnDark
-    ? "bg-white/15 border border-white/25 backdrop-blur-xs"
-    : "bg-white/90 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/60 shadow-xs"
+    ? "rounded-xl p-1.5 bg-white/15 border border-white/25 backdrop-blur-xs"
+    : "bg-transparent p-0"
 
   const speedColors = isOnDark
     ? ["#BAE6FD", "#E0F2FE", "#BAE6FD"]
@@ -56,7 +56,7 @@ export function BrandIcon({
       onClick={handleReplay}
       onDoubleClick={handleReplay}
       title="Punto Express"
-      className={`relative rounded-xl p-1 flex items-center justify-center shrink-0 overflow-hidden cursor-pointer select-none ${containerClasses} ${className}`}
+      className={`relative flex items-center justify-center shrink-0 overflow-visible cursor-pointer select-none ${containerClasses} ${className}`}
     >
       <svg
         key={replayKey}
@@ -147,9 +147,9 @@ export function BrandLogo({
   className?: string
 }) {
   const iconSizes = {
-    sm: 32,
-    md: 40,
-    lg: 48,
+    sm: 38,
+    md: 46,
+    lg: 54,
   }
 
   const textSizes = {

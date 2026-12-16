@@ -263,7 +263,7 @@ export function DashboardShell({
         {/* Sidebar Brand Header */}
         <div className="p-4 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
-            <BrandIcon size={36} className="shrink-0" />
+            <BrandIcon size={42} className="shrink-0" />
             {!isCollapsed && (
               <div className="min-w-0 flex flex-col">
                 <span className="font-bold text-base tracking-tight text-[#0C3359] flex items-center gap-1">
@@ -432,7 +432,7 @@ export function DashboardShell({
           <div className="fixed inset-y-0 left-0 w-72 bg-white border-r border-slate-200 flex flex-col z-50 shadow-2xl">
             <div className="flex items-center justify-between p-3.5 border-b border-slate-200">
               <div className="flex items-center gap-2">
-                <BrandIcon size={32} />
+                <BrandIcon size={38} />
                 <span className="font-bold text-sm text-[#0C3359]">
                   Punto <span className="text-[#1663A8]">Express</span>
                 </span>

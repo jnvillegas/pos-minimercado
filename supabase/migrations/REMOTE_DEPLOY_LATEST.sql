@@ -2115,3 +2115,15 @@ $$;
 grant execute on function public.update_business_member_details(uuid, uuid, text, text, text) to authenticated;
 
 notify pgrst, 'reload schema';
+
+-- ========================================================================
+-- 9. FIX BUSINESS INVITATIONS UNIQUE CONSTRAINT (PARTIAL INDEX FOR PENDING)
+-- ========================================================================
+alter table public.business_invitations
+  drop constraint if exists uq_pending_invite;
+
+create unique index if not exists uq_business_invitations_pending_email
+  on public.business_invitations (business_id, lower(trim(email)))
+  where status = 'pending';
+
+notify pgrst, 'reload schema';

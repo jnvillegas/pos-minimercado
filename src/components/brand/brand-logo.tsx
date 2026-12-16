@@ -1,6 +1,11 @@
-import React from "react"
+"use client"
+
+import React, { useState } from "react"
 import Link from "next/link"
 
+/**
+ * Legacy decorative star kept exported for backward compatibility.
+ */
 export function BrandStar({ className = "w-4 h-4 text-white" }: { className?: string }) {
   return (
     <svg
@@ -15,27 +20,115 @@ export function BrandStar({ className = "w-4 h-4 text-white" }: { className?: st
 }
 
 export function BrandIcon({
-  className = "w-10 h-10",
+  className = "",
   size = 40,
+  variant = "default",
 }: {
   className?: string
   size?: number
+  variant?: "default" | "on-dark"
 }) {
+  const [replayKey, setReplayKey] = useState(0)
+
+  const handleReplay = () => {
+    setReplayKey((prev) => prev + 1)
+  }
+
+  const isOnDark = variant === "on-dark"
+
+  const containerClasses = isOnDark
+    ? "bg-white/15 border border-white/25 backdrop-blur-xs"
+    : "bg-white/90 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/60 shadow-xs"
+
+  const speedColors = isOnDark
+    ? ["#BAE6FD", "#E0F2FE", "#BAE6FD"]
+    : ["#3892D6", "#5AB4F5", "#3892D6"]
+
+  const dotColor = isOnDark ? "#FFFFFF" : "#0C3359"
+
+  const arcColors = isOnDark
+    ? ["#FFFFFF", "#E0F2FE", "#BAE6FD"]
+    : ["#1663A8", "#3892D6", "#5AB4F5"]
+
   return (
     <div
       style={{ width: size, height: size }}
-      className={`relative rounded-2xl bg-gradient-to-br from-[#FBDAA9] via-[#FE9820] to-[#ECAA49] p-2 flex items-center justify-center shadow-lg shadow-[#FE9820]/25 shrink-0 overflow-hidden ${className}`}
+      onClick={handleReplay}
+      onDoubleClick={handleReplay}
+      title="Punto Express"
+      className={`relative rounded-xl p-1 flex items-center justify-center shrink-0 overflow-hidden cursor-pointer select-none ${containerClasses} ${className}`}
     >
-      {/* 4-quadrant petals with negative-space 4-point star in the center */}
       <svg
+        key={replayKey}
         viewBox="0 0 48 48"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        className="w-full h-full drop-shadow-sm"
+        role="img"
+        aria-label="Punto Express"
+        className="w-full h-full"
       >
+        {/* Left speed bars */}
+        <line
+          x1="8"
+          y1="17"
+          x2="15"
+          y2="17"
+          stroke={speedColors[0]}
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          className="pe-logo-speed-1"
+        />
+        <line
+          x1="5"
+          y1="24"
+          x2="15"
+          y2="24"
+          stroke={speedColors[1]}
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          className="pe-logo-speed-2"
+        />
+        <line
+          x1="10"
+          y1="31"
+          x2="15"
+          y2="31"
+          stroke={speedColors[2]}
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          className="pe-logo-speed-3"
+        />
+
+        {/* Central dot */}
+        <circle
+          cx="21.5"
+          cy="24"
+          r="4.2"
+          fill={dotColor}
+          className="pe-logo-dot"
+        />
+
+        {/* Contactless signal arcs */}
         <path
-          d="M24 4C24 15.0457 15.0457 24 4 24C15.0457 24 24 32.9543 24 44C24 32.9543 32.9543 24 44 24C32.9543 24 24 15.0457 24 4Z"
-          fill="white"
+          d="M 27.86 17.64 A 9 9 0 0 1 27.86 30.36"
+          stroke={arcColors[0]}
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          className="pe-logo-arc-1"
+        />
+        <path
+          d="M 31.75 13.75 A 14.5 14.5 0 0 1 31.75 34.25"
+          stroke={arcColors[1]}
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          className="pe-logo-arc-2"
+        />
+        <path
+          d="M 35.64 9.86 A 20 20 0 0 1 35.64 38.14"
+          stroke={arcColors[2]}
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          className="pe-logo-arc-3"
         />
       </svg>
     </div>
@@ -71,10 +164,7 @@ export function BrandLogo({
       <div className="flex flex-col">
         <div className={`flex items-center gap-1.5 font-bold tracking-tight ${textSizes[size]}`}>
           <span className="text-[#0C3359] dark:text-white">Punto</span>
-          <span className="text-[#1663A8] dark:text-[#5AB4F5] flex items-center gap-1">
-            Express
-            <BrandStar className="w-3.5 h-3.5 fill-[#5AB4F5] dark:fill-[#5AB4F5] inline-block animate-pulse" />
-          </span>
+          <span className="text-[#1663A8] dark:text-[#5AB4F5]">Express</span>
         </div>
         {subtitle && (
           <span className="text-xs text-[#64748B] font-normal">
@@ -110,11 +200,10 @@ export function BrandCard({
       <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-white/15 rounded-l-full pointer-events-none" />
 
       <div className="relative z-10 flex items-center gap-3">
-        <BrandIcon size={44} className="bg-white/20 shadow-none border border-white/30" />
+        <BrandIcon size={44} variant="on-dark" />
         <div>
-          <h3 className="text-2xl font-bold tracking-tight flex items-center gap-1.5 text-white drop-shadow-sm">
+          <h3 className="text-2xl font-bold tracking-tight text-white drop-shadow-sm">
             Punto Express
-            <BrandStar className="w-4 h-4 fill-white" />
           </h3>
           <p className="text-xs text-white/90 font-medium">
             Punto de venta y gestión de stock ágil

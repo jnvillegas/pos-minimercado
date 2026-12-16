@@ -190,3 +190,83 @@
 .bg-brand-gradient {
   background: linear-gradient(135deg, #0C3359 0%, #1663A8 60%, #5AB4F5 100%);
 }
+
+/* Punto Express logo entrance animation (plays once on mount and replays on click/double-click) */
+@keyframes pe-speed-line {
+  0% {
+    opacity: 0.4;
+    transform: translateX(-5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pe-center-dot {
+  0% {
+    opacity: 0.5;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pe-signal-arc {
+  0% {
+    opacity: 0.25;
+    transform: scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.pe-logo-speed-1 {
+  animation: pe-speed-line 420ms cubic-bezier(0.22, 1, 0.36, 1) 0ms both;
+}
+
+.pe-logo-speed-2 {
+  animation: pe-speed-line 420ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+}
+
+.pe-logo-speed-3 {
+  animation: pe-speed-line 420ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+.pe-logo-dot {
+  transform-origin: 21.5px 24px;
+  animation: pe-center-dot 420ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+}
+
+.pe-logo-arc-1 {
+  transform-origin: 21.5px 24px;
+  animation: pe-signal-arc 450ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+.pe-logo-arc-2 {
+  transform-origin: 21.5px 24px;
+  animation: pe-signal-arc 450ms cubic-bezier(0.22, 1, 0.36, 1) 210ms both;
+}
+
+.pe-logo-arc-3 {
+  transform-origin: 21.5px 24px;
+  animation: pe-signal-arc 450ms cubic-bezier(0.22, 1, 0.36, 1) 300ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pe-logo-speed-1,
+  .pe-logo-speed-2,
+  .pe-logo-speed-3,
+  .pe-logo-dot,
+  .pe-logo-arc-1,
+  .pe-logo-arc-2,
+  .pe-logo-arc-3 {
+    animation: none !important;
+    opacity: 1;
+    transform: none;
+  }
+}
